@@ -406,7 +406,8 @@
         src = new URL(src, location.href).href;
         if (seen[src]) continue;
         seen[src] = 1;
-        items.push({ src: src, credit: artistOf(t, im) });
+        var ao = artistOf(t, im);
+        items.push({ src: src, credit: ao.name, cands: ao.cands });
       }
       stats.tiles = tiles.length;
     }
@@ -415,26 +416,30 @@
 
     // artist name: data attribute > credit line > group heading above the tile > alt/title
     function artistOf(t, im) {
-      var n = clean(t.getAttribute('data-artist') || t.getAttribute('data-credit') ||
-                    im.getAttribute('data-artist') || im.getAttribute('data-credit'));
-      if (n) return n;
+      var cands = [], gal = document.getElementById('fanart_gallery');
+      function add(label, v) { v = clean(v); if (v) cands.push({ l: label, v: v }); }
+      add('data', t.getAttribute('data-artist') || t.getAttribute('data-credit') ||
+                  im.getAttribute('data-artist') || im.getAttribute('data-credit'));
       var c = t.querySelector('.fa_credit, figcaption, [class*="credit"], [class*="artist"]');
-      n = c ? clean(c.textContent) : '';
-      if (n) return n;
-      var gal = document.getElementById('fanart_gallery');
-      for (var el = t; el && el !== gal; el = el.parentElement) {
+      add('credit', c ? c.textContent : '');
+      add('alt', im.getAttribute('alt'));
+      add('title', t.getAttribute('title') || im.getAttribute('title'));
+      var found = false;
+      for (var el = t; el && el !== gal && !found; el = el.parentElement) {
         for (var h = el.previousElementSibling; h; h = h.previousElementSibling) {
           if (h.classList && h.classList.contains('fa_ghead')) {
             var cl = h.cloneNode(true), cnt = cl.querySelector('.fa_gcount');
             if (cnt) cnt.remove();
-            n = clean(cl.textContent);
-            if (n) return n;
+            add('group', cl.textContent);
+            found = true;
+            break;
           }
         }
-        var inner = el.querySelector && el.querySelector('.fa_ghead');
-        if (inner && el !== t) { var cl2 = inner.cloneNode(true), c2 = cl2.querySelector('.fa_gcount'); if (c2) c2.remove(); n = clean(cl2.textContent); if (n) return n; }
       }
-      return clean(im.getAttribute('alt') || t.getAttribute('title') || im.getAttribute('title'));
+      // skip generic labels like "1st fanart", "2nd fan art", "fanart #3"
+      var generic = /^(\d+\s*(st|nd|rd|th)\b|#?\d+$)|fan\s*-?\s*arts?\b/i, pick = '';
+      for (var i = 0; i < cands.length; i++) if (!generic.test(cands[i].v)) { pick = cands[i].v; break; }
+      return { name: pick, cands: cands.map(function (x) { return x.l + '=' + x.v; }).join(' | ') };
     }
 
     function load(it) {
@@ -489,7 +494,7 @@
       if (dbg) {
         var shown = trans ? trans.Bi : curItem;
         dbg.textContent = 'tiles: ' + stats.tiles + ' | images: ' + items.length + ' | artist=' + P.artist +
-          '\nnow: ' + (shown ? shown.src.slice(-60) : '-') + '\nname: "' + (shown ? shown.credit : '') + '"';
+          '\nnow: ' + (shown ? shown.src.slice(-60) : '-') + '\nname: "' + (shown ? shown.credit : '') + '"\ncandidates: ' + (shown ? shown.cands : '');
       }
 
       if (trans) {
