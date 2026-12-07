@@ -69,6 +69,13 @@
     var items = [], seen = {}, queue = [];
     var curItem = null, trans = null, nextAt = 0, busy = false, lastFx = '';
     var mic = { until: 0, next: 0, seed: 0 };
+    var stats = { tiles: 0 };
+    var dbg = null;
+    if (qs.get('debug') === 'true') {
+      dbg = document.createElement('div');
+      dbg.style.cssText = 'position:absolute;left:8px;top:8px;max-width:90vw;font:12px/1.4 monospace;color:#0f0;background:rgba(0,0,0,.75);padding:6px 8px;white-space:pre-wrap';
+      root.appendChild(dbg);
+    }
 
     var sm = mk(1, 1), smx = sm.getContext('2d');
     var tc = mk(1, 1), tcx = tc.getContext('2d');
@@ -399,9 +406,35 @@
         src = new URL(src, location.href).href;
         if (seen[src]) continue;
         seen[src] = 1;
-        var c = t.querySelector('.fa_credit');
-        items.push({ src: src, credit: c ? c.textContent.replace(/\s+/g, ' ').trim() : '' });
+        items.push({ src: src, credit: artistOf(t, im) });
       }
+      stats.tiles = tiles.length;
+    }
+
+    function clean(s) { return (s || '').replace(/\s+/g, ' ').trim(); }
+
+    // artist name: data attribute > credit line > group heading above the tile > alt/title
+    function artistOf(t, im) {
+      var n = clean(t.getAttribute('data-artist') || t.getAttribute('data-credit') ||
+                    im.getAttribute('data-artist') || im.getAttribute('data-credit'));
+      if (n) return n;
+      var c = t.querySelector('.fa_credit, figcaption, [class*="credit"], [class*="artist"]');
+      n = c ? clean(c.textContent) : '';
+      if (n) return n;
+      var gal = document.getElementById('fanart_gallery');
+      for (var el = t; el && el !== gal; el = el.parentElement) {
+        for (var h = el.previousElementSibling; h; h = h.previousElementSibling) {
+          if (h.classList && h.classList.contains('fa_ghead')) {
+            var cl = h.cloneNode(true), cnt = cl.querySelector('.fa_gcount');
+            if (cnt) cnt.remove();
+            n = clean(cl.textContent);
+            if (n) return n;
+          }
+        }
+        var inner = el.querySelector && el.querySelector('.fa_ghead');
+        if (inner && el !== t) { var cl2 = inner.cloneNode(true), c2 = cl2.querySelector('.fa_gcount'); if (c2) c2.remove(); n = clean(cl2.textContent); if (n) return n; }
+      }
+      return clean(im.getAttribute('alt') || t.getAttribute('title') || im.getAttribute('title'));
     }
 
     function load(it) {
@@ -452,6 +485,12 @@
       cx.setTransform(1, 0, 0, 1, 0, 0);
       cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.imageSmoothingEnabled = true;
       cx.clearRect(0, 0, W, H);
+
+      if (dbg) {
+        var shown = trans ? trans.Bi : curItem;
+        dbg.textContent = 'tiles: ' + stats.tiles + ' | images: ' + items.length + ' | artist=' + P.artist +
+          '\nnow: ' + (shown ? shown.src.slice(-60) : '-') + '\nname: "' + (shown ? shown.credit : '') + '"';
+      }
 
       if (trans) {
         var t = (ts - trans.t0) / trans.dur;
