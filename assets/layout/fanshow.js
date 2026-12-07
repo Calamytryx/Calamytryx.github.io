@@ -418,12 +418,6 @@
     function artistOf(t, im) {
       var cands = [], gal = document.getElementById('fanart_gallery');
       function add(label, v) { v = clean(v); if (v) cands.push({ l: label, v: v }); }
-      add('data', t.getAttribute('data-artist') || t.getAttribute('data-credit') ||
-                  im.getAttribute('data-artist') || im.getAttribute('data-credit'));
-      var c = t.querySelector('.fa_credit, figcaption, [class*="credit"], [class*="artist"]');
-      add('credit', c ? c.textContent : '');
-      add('alt', im.getAttribute('alt'));
-      add('title', t.getAttribute('title') || im.getAttribute('title'));
       var found = false;
       for (var el = t; el && el !== gal && !found; el = el.parentElement) {
         for (var h = el.previousElementSibling; h; h = h.previousElementSibling) {
@@ -436,6 +430,12 @@
           }
         }
       }
+      add('data', t.getAttribute('data-artist') || t.getAttribute('data-credit') ||
+                  im.getAttribute('data-artist') || im.getAttribute('data-credit'));
+      var c = t.querySelector('.fa_credit, figcaption, [class*="credit"], [class*="artist"]');
+      add('credit', c ? c.textContent : '');
+      add('alt', im.getAttribute('alt'));
+      add('title', t.getAttribute('title') || im.getAttribute('title'));
       // skip generic labels like "1st fanart", "2nd fan art", "fanart #3"
       var generic = /^(\d+\s*(st|nd|rd|th)\b|#?\d+$)|fan\s*-?\s*arts?\b/i, pick = '';
       for (var i = 0; i < cands.length; i++) if (!generic.test(cands[i].v)) { pick = cands[i].v; break; }
