@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#0a0a0c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta charset="utf-8">
+  <script>if (location.pathname.startsWith('/overlay') || new URLSearchParams(location.search).has('overlay')) document.documentElement.classList.add('ov');</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mask.mk</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><rect width='8' height='8' fill='%230a0a0c'/><g fill='%23d11c1c'><rect x='2' y='0' width='1' height='1'/><rect x='3' y='0' width='1' height='1'/><rect x='4' y='0' width='1' height='1'/><rect x='5' y='0' width='1' height='1'/><rect x='1' y='1' width='1' height='1'/><rect x='2' y='1' width='1' height='1'/><rect x='3' y='1' width='1' height='1'/><rect x='4' y='1' width='1' height='1'/><rect x='5' y='1' width='1' height='1'/><rect x='6' y='1' width='1' height='1'/><rect x='0' y='2' width='1' height='1'/><rect x='1' y='2' width='1' height='1'/><rect x='6' y='2' width='1' height='1'/><rect x='7' y='2' width='1' height='1'/><rect x='0' y='3' width='1' height='1'/><rect x='1' y='3' width='1' height='1'/><rect x='0' y='4' width='1' height='1'/><rect x='1' y='4' width='1' height='1'/><rect x='0' y='5' width='1' height='1'/><rect x='1' y='5' width='1' height='1'/><rect x='6' y='5' width='1' height='1'/><rect x='7' y='5' width='1' height='1'/><rect x='1' y='6' width='1' height='1'/><rect x='2' y='6' width='1' height='1'/><rect x='3' y='6' width='1' height='1'/><rect x='4' y='6' width='1' height='1'/><rect x='5' y='6' width='1' height='1'/><rect x='6' y='6' width='1' height='1'/><rect x='2' y='7' width='1' height='1'/><rect x='3' y='7' width='1' height='1'/><rect x='4' y='7' width='1' height='1'/><rect x='5' y='7' width='1' height='1'/></g></svg>">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/",
+      "lil-gui": "./vendor/lil-gui/dist/lil-gui.esm.js",
+      "@mediapipe/tasks-vision": "./vendor/@mediapipe/tasks-vision/vision_bundle.mjs"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="./vendor/lil-gui/dist/lil-gui.min.css">
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./app.css">
+
+</head>
+<body>
+  <div id="bg"></div>
+  <canvas id="stage"></canvas>
+  <div id="dash" class="panel">
+    <div class="brand"><span class="glitch" data-text="mask.mk">mask.mk</span><span class="sub">by calamytryx</span><span id="fps" class="hud"></span></div>
+    <div id="topbar" class="hud">
+      <button id="btn-cam" type="button">Start webcam</button>
+      <button id="btn-cal" type="button" title="Look straight at the camera, then press. Keyboard: C">Calibrate</button>
+      <button id="btn-phone" type="button" title="Use your phone as the camera, over Wi-Fi or USB" hidden>Phone</button>
+    </div>
+  <div id="status" class="hud"><span class="dot"></span><span id="status-text">Loading…</span></div>
+  <div id="mic" class="hud">
+    <div class="row"><span>Mouth</span><span id="mic-state">closed</span></div>
+    <div class="meter" data-m="mic" title="Microphone level"><span>Mic</span><div class="bar"><div class="fill"></div><div class="tick quiet"></div><div class="tick loud"></div></div></div>
+    <div class="meter" data-m="face" title="Mouth openness from face tracking"><span>Face</span><div class="bar"><div class="fill"></div><div class="tick quiet"></div><div class="tick loud"></div></div></div>
+  </div>
+  </div>
+  <div id="pair" class="panel" hidden>
+    <div class="pair-head"><span class="glitch" data-text="PAIR A PHONE">PAIR A PHONE</span><button id="pair-close" type="button" aria-label="Close">×</button></div>
+    <div class="pair-body">
+      <div id="pair-qr"></div>
+      <div class="pair-info">
+        <div class="k">Wi-Fi: scan the QR, or open</div><div id="pair-url" class="v"></div>
+        <div class="k">PIN</div><div id="pair-pin" class="v pin"></div>
+        <div class="pair-btns"><button id="pair-usb" type="button">USB (Android)</button><button id="pair-reset" type="button">New PIN</button></div>
+      </div>
+    </div>
+    <p id="pair-msg"></p>
+    <p class="pair-help">Same Wi-Fi as this PC. The first time, the phone warns about the certificate: choose Advanced, then Proceed (it is this app's own certificate). USB: enable USB debugging on the phone and plug it in.</p>
+  </div>
+  <div id="busy" role="status" aria-live="polite">
+    <div class="card"><div class="spin"></div><div><b id="busy-title">Starting your webcam…</b><p id="busy-text"></p></div></div>
+  </div>
+  <div id="cam-dock">
+    <div id="preview" class="hud"><video id="video" playsinline muted></video><canvas id="overlay"></canvas><span class="tag" id="preview-tag">webcam</span></div>
+  </div>
+  <div id="toast" class="hud"></div>
+  <div id="pose-bar"><button id="poses-btn" type="button" aria-expanded="false" aria-controls="pose-list">Poses</button><div id="pose-list" hidden></div></div>
+  <button id="ui-toggle" type="button" aria-label="Hide or show the controls" title="Hide / show controls (H)">Hide GUI</button>
+  <div id="drop" class="hud">Drop a skin PNG, a background image/video, or a settings file</div>
+  <input id="file-skin" type="file" accept="image/png" hidden>
+  <input id="file-bg" type="file" accept="image/*,video/*" hidden>
+  <input id="file-settings" type="file" accept="application/json,.json" hidden>
+  <script type="module" src="./src/main.js"></script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
+</body>
+</html>
