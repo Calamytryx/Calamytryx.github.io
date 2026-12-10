@@ -83,7 +83,19 @@
     <a class="sub" href="#l2d-params">parameters &amp; idle</a>
     <a class="sub" href="#l2d-obs">OBS &amp; OpenSeeFace</a>
 
+    <div class="grp">mask.mk</div>
+    <a href="#mask">face-tracked avatar</a>
+
+    <div class="grp">AI model loader</div>
+    <a href="#ai-loader">providers &amp; prompts</a>
+
     <div class="grp">other tools</div>
+    <a href="#devkit">dev.kit</a>
+    <a href="#dice">dice.mk</a>
+    <a href="#codes">codes.mk</a>
+    <a href="#meta">meta.mk</a>
+    <a href="#pass">pass.mk</a>
+    <a href="#palette">palette.mk</a>
     <a href="#boot">bootanim.mk</a>
     <a href="#schedule">schedule.mk</a>
     <a href="#emote">emote.mk</a>
@@ -100,7 +112,7 @@
     <h1 class="cursor">TOOL GUIDE</h1>
 
     <h2 id="overview"><span class="mk">//</span> overview</h2>
-    <p>Everything here runs <b>100% in your browser</b> — nothing is uploaded, no account, no server. Each tool exports files you keep. This wiki explains all of them end to end; pick a topic on the left.</p>
+    <p>Most tools run entirely in your browser, with no account or upload. Some connect to a local app or an online provider; those exceptions are noted in their sections. This guide covers the tools end to end — pick a topic on the left.</p>
 
     <!-- ===================== STREAM.MK ===================== -->
     <h2 id="obs"><span class="mk">//</span> stream.mk — OBS browser-source widgets</h2>
@@ -185,6 +197,43 @@
       <b>1. Launch OBS with camera flags (easiest):</b> start OBS with <code>--use-fake-ui-for-media-stream --enable-media-stream</code> — this auto-grants the browser-source camera, no prompt. <i>Windows:</i> right-click the OBS shortcut → Properties → append the flags to <b>Target</b>, e.g. <code>obs64.exe --use-fake-ui-for-media-stream --enable-media-stream</code>. <i>macOS:</i> <code>open -a OBS --args --use-fake-ui-for-media-stream --enable-media-stream</code>. <i>Linux:</i> <code>obs --use-fake-ui-for-media-stream --enable-media-stream</code>. Then re-add the Browser Source.<br>
       <b>2. Window-Capture</b> a normal browser tab running the page instead (the real browser shows the camera prompt + picker).<br>
       <b>3. OpenSeeFace</b> (best tracking): grab a local copy (download button on the scene tab), get <a href="https://github.com/emilianavt/OpenSeeFace/releases/latest" target="_blank" rel="noopener" style="color:var(--blood)">OpenSeeFace</a>, run its tracker + <code>osf_bridge.js</code>, open the page from the bridge at <code>http://localhost</code>, set the <b>OSF bridge address</b> to match the bridge port (default <code>localhost:8080</code>), and pick source <b>OpenSeeFace</b>. A hosted https page can't reach a local socket — that's why OpenSeeFace needs the page opened locally.</div>
+
+    <!-- ===================== MASK.MK ===================== -->
+    <h2 id="mask"><span class="mk">//</span> mask.mk — face-tracked Minecraft avatar</h2>
+    <p>Drive a 3D avatar made from a Minecraft skin with your webcam, or pair an Android phone as the tracker. The desktop app includes an OBS-ready overlay and keeps tracking active while minimized; the web build is installable and works offline, but does not include the desktop OBS overlay.</p>
+    <p>Drop a skin PNG onto the stage, start the webcam, and calibrate while looking straight at the camera. Use the controls to adjust tracking and poses; press <b>H</b> to hide the interface. For phone tracking, open the desktop app's <b>Phone</b> panel and pair over Wi-Fi or USB.</p>
+    <a class="open" href="mask.mk-web/index.html">open mask.mk web app →</a>
+
+    <!-- ===================== AI MODEL LOADER ===================== -->
+    <h2 id="ai-loader"><span class="mk">//</span> AI model loader — multi-provider terminal</h2>
+    <p>Send a prompt and optional system prompt to a selected model, with the response streamed into a terminal-style output. It supports local Ollama, Anthropic, OpenAI, Groq, Mistral, Cohere, OpenRouter, and custom OpenAI-compatible endpoints. Choose a model and adjust temperature and maximum output tokens before running a prompt.</p>
+    <div class="note">With a hosted provider, your prompt and API key are sent directly from your browser to that provider. Use Ollama for local inference, or review the chosen provider's data and key-handling policies before sending anything sensitive.</div>
+    <a class="open" href="calamytryx_ai_loader.html">open AI model loader →</a>
+
+    <!-- ===================== OTHER TOOLS ===================== -->
+    <h2 id="devkit"><span class="mk">//</span> dev.kit — local developer utilities</h2>
+    <p>Hash text or files, create HMACs, encrypt and decrypt text or files with AES-GCM, decode JWT claims, and scan text for likely secrets. Encryption uses a password-derived key; keep both the password and encrypted bundle safe. JWT decoding does not verify signatures, and scanner matches are heuristic.</p>
+    <a class="open" href="dev_kit.html">open dev.kit →</a>
+
+    <h2 id="dice"><span class="mk">//</span> dice.mk — dice roller &amp; odds</h2>
+    <p>Roll additive dice expressions using cryptographic randomness and inspect the theoretical outcome distribution and odds.</p>
+    <a class="open" href="dice_maker.html">open dice.mk →</a>
+
+    <h2 id="codes"><span class="mk">//</span> codes.mk — QR, authenticator &amp; barcodes</h2>
+    <p>Create QR codes for common contact and location details, Wi-Fi QR codes, TOTP authenticator codes, and Code 39, EAN-13, and UPC-A barcodes. TOTP secrets stay in the page's memory and are not saved.</p>
+    <a class="open" href="codes_maker.html">open codes.mk →</a>
+
+    <h2 id="meta"><span class="mk">//</span> meta.mk — image metadata</h2>
+    <p>Inspect supported JPEG EXIF/GPS and PNG text metadata, then re-encode images locally to strip metadata before sharing.</p>
+    <a class="open" href="meta_maker.html">open meta.mk →</a>
+
+    <h2 id="pass"><span class="mk">//</span> pass.mk — passwords &amp; passphrases</h2>
+    <p>Generate passwords and passphrases using cryptographic sampling, view a passphrase selection-entropy readout, and estimate password strength locally. The included passphrase word pool is 64 words, not the standardized 7,776-word Diceware list.</p>
+    <a class="open" href="pass_maker.html">open pass.mk →</a>
+
+    <h2 id="palette"><span class="mk">//</span> palette.mk — contrast checker</h2>
+    <p>Compare foreground and background colors using WCAG relative luminance, check AA/AAA contrast thresholds, and explore presets from the shared site theme tokens.</p>
+    <a class="open" href="palette_maker.html">open palette.mk →</a>
 
     <!-- ===================== BOOTANIM ===================== -->
     <h2 id="boot"><span class="mk">//</span> bootanim.mk — Android boot animation maker</h2>
