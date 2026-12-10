@@ -1,5 +1,14 @@
 [
   {
+    "name": "mask-mk",
+    "html_url": "https://github.com/Calamytryx/mask-mk",
+    "description": "Offline face-tracking avatar for streamers: your webcam or phone drives a 3D Minecraft skin in OBS. Rust, MediaPipe, three.js. Linux, Windows, Android, web.",
+    "language": "JavaScript",
+    "stargazers_count": 0,
+    "updated_at": "2026-12-10T05:51:04Z",
+    "default_branch": "main"
+  },
+  {
     "name": "MineLauncher",
     "html_url": "https://github.com/Calamytryx/MineLauncher",
     "description": "Minecraft-style app launcher for KDE Plasma 6 — turn your desktop into a Creative Inventory grid with category tabs, favorites, and authentic MC-inspired UI. 🧱✨ Contributions welcome!",
