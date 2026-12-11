@@ -40,6 +40,7 @@ export function poseMoved(a, b) {
   for (const k of ['blinkL', 'blinkR', 'mouthLevel']) if (a[k] !== b[k]) return true;
   for (const k of ['headYaw', 'headPitch', 'headRoll', 'lean']) if (Math.abs((a[k] || 0) - (b[k] || 0)) > 0.02) return true;
   if (Math.abs((a.talk || 0) - (b.talk || 0)) > 0.1) return true;
+  for (const k in { ...a.expr, ...b.expr }) if (Math.abs((a.expr?.[k] || 0) - (b.expr?.[k] || 0)) > 0.05) return true;
   for (const side of ['left', 'right']) {
     const x = a.arms?.[side], y = b.arms?.[side];
     if (!x !== !y) return true;

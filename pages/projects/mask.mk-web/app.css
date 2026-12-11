@@ -268,3 +268,47 @@ body.phone-on #btn-cal { display: block; }
   .pair-body { flex-direction: column; align-items: center; }
   #pair-qr { width: 200px; height: 200px; }
 }
+
+
+/* ============================================================
+   1.3: version label, blink tip, Face designer (studio.js)
+   ============================================================ */
+#version { position: fixed; right: 12px; bottom: 8px; z-index: 4; padding: 0; background: none; border: 0; box-shadow: none; font: 10px/1 var(--mono); letter-spacing: 1px; color: var(--dim); pointer-events: none; }
+#version:empty { display: none; }
+#blink-tip { position: fixed; right: 12px; bottom: 64px; z-index: 1100; display: none; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border: 2px solid var(--blood); box-shadow: var(--shadow); border-radius: 0; font-size: 11px; color: var(--txt); }
+#blink-tip.show { display: flex; }
+#blink-tip button { font: inherit; color: var(--txt); background: var(--panel2); border: 2px solid var(--line); border-radius: 0; padding: 4px 8px; cursor: pointer; }
+#blink-tip button:hover { border-color: var(--blood); color: var(--blood); }
+#blink-tip .x { background: none; border: 0; padding: 2px 4px; }
+
+#studio { position: fixed; inset: 0; z-index: 2050; display: none; flex-direction: column; background: var(--bg); color: var(--txt); font-family: var(--mono); }
+#studio header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--panel); border-bottom: 2px solid var(--line); }
+#studio header b { font: 400 13px var(--display); letter-spacing: 1px; text-transform: uppercase; }
+#studio .st-gap { flex: 1; }
+#studio button, #studio select, #studio input[type=number] { font: inherit; font-size: 11px; color: var(--txt); background: var(--panel2); border: 2px solid var(--line); border-radius: 0; padding: 5px 9px; cursor: pointer; }
+#studio input[type=number] { width: 48px; cursor: text; }
+#studio button:hover { border-color: var(--blood); color: var(--blood); }
+#studio button.on { background: var(--blood); border-color: var(--blood); color: #fff; }
+#studio [hidden] { display: none !important; }
+.st-body { flex: 1; display: flex; gap: 20px; padding: 16px; overflow: auto; }
+.st-parts { display: flex; flex-direction: column; gap: 6px; width: 150px; flex: none; }
+.st-sides { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 14px; border-top: 2px solid var(--line); }
+.st-paint { width: 360px; flex: none; }
+.st-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.st-help, .st-hint { color: var(--dim); font-size: 11px; margin: 0 0 10px; }
+.st-grid-wrap { display: grid; place-items: center; min-height: 200px; padding: 8px; background: #000; border: 2px solid var(--line); }
+.st-grid { image-rendering: pixelated; cursor: crosshair; touch-action: none; max-width: 100%; }
+.st-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+#studio [data-tool=pick] { display: inline-flex; align-items: center; gap: 5px; }
+#studio.picking .st-face { cursor: crosshair; }
+.st-color { width: 34px; height: 28px; padding: 0; border: none; background: none; cursor: pointer; }
+.st-swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+#studio .st-swatches button { width: 22px; height: 22px; padding: 0; border: 1px solid #000a; border-radius: 0; }
+.st-view { flex: 1; min-width: 300px; max-width: 520px; }
+.st-face { width: 384px; max-width: 100%; aspect-ratio: 1; image-rendering: pixelated; border: 2px solid var(--line); box-shadow: var(--shadow); background: #000; cursor: move; touch-action: none; display: block; margin-bottom: 6px; }
+.st-opts, .st-test { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--line); }
+.st-f { display: grid; grid-template-columns: 1fr 160px 64px; gap: 8px; align-items: center; font-size: 11px; }
+.st-f select, .st-f input[type=color] { grid-column: span 2; }
+.st-f input[type=checkbox] { justify-self: start; }
+#studio .st-f .st-num { width: 64px; box-sizing: border-box; padding: 3px 4px; cursor: text; color: var(--red-hi); font: 11px var(--mono); }
+@media (max-width: 700px) { .st-body { flex-direction: column; } .st-paint, .st-parts { width: auto; } #blink-tip { left: 8px; right: 8px; bottom: 120px; } }

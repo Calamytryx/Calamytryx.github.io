@@ -4,6 +4,8 @@
 // pixel (outer wins), 'inner' = the face itself (under sunglasses / masks), 'outer' = the hat
 // layer. Then the head is rebuilt from the patched skin, so they work in every render style.
 
+import { mouthRow } from './facerig.js';
+
 export const FACE_STATES = [
   { id: 'neutral',    label: 'Normal',      help: 'Always applied. Change your default face here without editing the skin file.' },
   { id: 'blink',      label: 'Eyes closed', help: 'Shown when you blink. The left half of the grid is one eye and the right half is the other, so winks work.' },
@@ -11,7 +13,19 @@ export const FACE_STATES = [
   { id: 'mouthLoud',  label: 'Wide',        help: 'Shown when you are loud: mouth and eyes wide open. Leave it empty to reuse the Talking face.' },
 ];
 
-export const emptyPatch = () => Array(64).fill(null);
+// A patch is n×n cells over the 8×8-pixel face, row by row: 8×8 on a 64×64 skin, 16×16 on an HD 128×128 one.
+export const emptyPatch = (n = 8) => Array(n * n).fill(null);
+/** Cells per side the editors paint on for this skin: one per texel.
+ * shortcut: capped at 16 (128×128 skins); bigger HD skins paint 2×2+ texels per cell, raise the cap if wanted. */
+export const patchSize = (skin) => 8 * Math.min(skin.scale, 2);
+/** Patch p (any size) as n×n cells, each taking the cell under its top-left corner. Returns p itself if it already is. */
+export function resizePatch(p, n) {
+  const m = Math.round(Math.sqrt(p.length));
+  if (m === n) return p;
+  return Array.from({ length: n * n }, (_, i) => p[Math.floor(Math.floor(i / n) * m / n) * m + Math.floor((i % n) * m / n)]);
+}
+/** owner[key] as an n×n patch to paint on: made, or resized to n (an 8×8 one scaled up looks the same). */
+export const editPatch = (owner, key, n) => (owner[key] = owner[key] ? resizePatch(owner[key], n) : emptyPatch(n));
 
 // Hand-painted faces for the default skin (src/default-skin.png): cell index (row * 8 + column) -> colour.
 // Other skins get faces guessed from the skin instead (autoPatches).
@@ -39,6 +53,8 @@ const DEFAULT_FACE_CELLS = {
     ...at(6, [2, 3, 4, 5], INSIDE),                       // mouth four wide, two tall
     ...at(7, [2, 5], INSIDE), ...at(7, [3, 4], TONGUE),
   },
+  // The Default face under the Face designer (inner layer): hides the skin's own eyes so the designed ones replace them.
+  designed: { ...at(4, [1, 2, 5, 6], SKIN), ...at(5, [1, 2, 5, 6], SKIN) },
 };
 export function defaultSkinPatches() {
   const out = {};
@@ -65,28 +81,24 @@ export const HEAD_SIDES = {
   front: [8, 8], back: [24, 8], left: [16, 8], right: [0, 8], top: [8, 0], bottom: [16, 0],
 };
 
-/** Is the outer (hat) layer covering skin pixel (u, v) of the inner layer? */
-function outerCovers(data, s, u, v, showOuter) {
-  return showOuter && texel(data, (32 + u) * s, v * s)[3] >= 128;
-}
-
 /**
  * Paint a patch onto one side of the head in a copy of the skin, on layer 'auto' | 'inner' | 'outer'.
- * colFilter limits which columns are applied.
+ * only(column, row) limits which cells are applied, in skin pixels (0-8) whatever the patch's size.
  */
-function applyPatch(data, orig, s, patch, showOuter, layer, colFilter, side = 'front') {
-  if (!patch) return;
-  const [su, sv] = HEAD_SIDES[side];
-  for (let i = 0; i < 64; i++) {
+function applyPatch(data, orig, s, patch, showOuter, layer, only, side = 'front') {
+  const m = Math.round(Math.sqrt(patch?.length));
+  if (!(m * m === patch?.length && m <= 128)) return;   // from settings files: only square patches, at most 128×128
+  const [su, sv] = HEAD_SIDES[side], t = (8 * s) / m;   // texels per cell
+  for (let i = 0; i < patch.length; i++) {
     const col = patch[i];
     if (!col) continue;
-    const c = i % 8, r = i >> 3;
-    if (colFilter && !colFilter(c)) continue;
-    const outer = layer === 'outer' || (layer !== 'inner' && outerCovers(orig, s, su + c, sv + r, showOuter));
-    const u = (outer ? 32 : 0) + su + c, v = sv + r;
+    const c = i % m, r = Math.floor(i / m);
+    if (only && !only((c * 8) / m, (r * 8) / m)) continue;
     const [R, G, B] = hexToRgb(col);
-    for (let y = v * s; y < (v + 1) * s; y++) for (let x = u * s; x < (u + 1) * s; x++) {
-      const k = (y * data.width + x) * 4;
+    for (let y = Math.floor(r * t); y < Math.floor((r + 1) * t); y++) for (let x = Math.floor(c * t); x < Math.floor((c + 1) * t); x++) {
+      // 'auto': the outer layer where it covers this texel, else the inner one.
+      const outer = layer === 'outer' || (layer !== 'inner' && showOuter && texel(orig, (32 + su) * s + x, sv * s + y)[3] >= 128);
+      const k = ((sv * s + y) * data.width + ((outer ? 32 : 0) + su) * s + x) * 4;
       data.data[k] = R; data.data[k + 1] = G; data.data[k + 2] = B; data.data[k + 3] = 255;
     }
   }
@@ -94,7 +106,8 @@ function applyPatch(data, orig, s, patch, showOuter, layer, colFilter, side = 'f
 
 /**
  * Skin pixels for one expression state.
- * state: { eyeR: bool (character's right eye = left half of grid), eyeL: bool, mouth: 0|1|2 }
+ * state: { eyeR: bool (character's right eye = left half of grid), eyeL: bool, mouth: 0|1|2,
+ *   designedEyes, designedMouth: bool (under the designed eyes / mouth: the Default face replaces the Normal one there) }
  */
 export function composeState(skin, settings, state) {
   const src = skin.data, s = skin.scale, showOuter = settings.model.showOuter;
@@ -107,7 +120,13 @@ export function composeState(skin, settings, state) {
       if (side !== 'front' && HEAD_SIDES[side]) applyPatch(out, src, s, patch, showOuter, layer(id), null, side);
     }
   };
-  applyPatch(out, src, s, P.neutral, showOuter, layer('neutral'));
+  const dE = !!state.designedEyes, dM = !!state.designedMouth;
+  if (dE === dM) applyPatch(out, src, s, P[dE ? 'designed' : 'neutral'], showOuter, layer(dE ? 'designed' : 'neutral'));
+  else {   // one part designed: the Default face on its rows, the Normal face on the other part's
+    const row = mouthRow(settings.face.rig), designedRow = (c, r) => (r >= row) === dM;
+    applyPatch(out, src, s, P.designed, showOuter, layer('designed'), designedRow);
+    applyPatch(out, src, s, P.neutral, showOuter, layer('neutral'), (c, r) => !designedRow(c, r));
+  }
   sides('neutral');
   if (state.mouth) {
     const id = state.mouth === 2 && !isEmpty(P.mouthLoud) ? 'mouthLoud' : 'mouthQuiet';
@@ -151,27 +170,32 @@ function faceGrid(skin, showOuter) {
   return g;
 }
 
-/** Distinct colours on the face, most common first (for the editor palette). */
+/** Distinct colours on the face, most common first (for the editor palette). Every texel, so HD details count. */
 export function facePalette(skin, showOuter) {
-  const counts = new Map();
-  for (const row of faceGrid(skin, showOuter)) for (const rgb of row) {
-    const h = rgbToHex(...rgb);
+  const counts = new Map(), d = visibleFace(skin.data, skin.scale, showOuter).data;
+  for (let k = 0; k < d.length; k += 4) {
+    const h = rgbToHex(d[k], d[k + 1], d[k + 2]);
     counts.set(h, (counts.get(h) || 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
 }
 
-/** Guess where the eyes and mouth are and make starter expression faces. */
-export function autoPatches(skin, showOuter) {
-  const g = faceGrid(skin, showOuter);
-  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  // Skin tone = most common colour in the lower 6 rows.
+/** Skin tone as [r, g, b]: the most common colour in the lower 6 rows of the face. */
+function toneOf(g) {
   const counts = new Map();
   for (let r = 2; r < 8; r++) for (let c = 0; c < 8; c++) {
     const k = g[r][c].join(',');
     counts.set(k, (counts.get(k) || 0) + 1);
   }
-  const skinTone = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+}
+export const skinTone = (skin, showOuter) => rgbToHex(...toneOf(faceGrid(skin, showOuter)));
+
+/** Guess where the eyes and mouth are and make starter expression faces. */
+export function autoPatches(skin, showOuter) {
+  const g = faceGrid(skin, showOuter);
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const skinTone = toneOf(g);
   const isSkin = (rgb) => dist(rgb, skinTone) < 45;
   const whiteish = (rgb) => Math.min(...rgb) > 170 && Math.max(...rgb) - Math.min(...rgb) < 60;
 

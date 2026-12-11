@@ -9,7 +9,7 @@ const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 async function loadConfig() {
   try {
-    const cfg = (await import('./config.js')).default || {};
+    const cfg = (await import('../config.js')).default || {};
     return cfg.supabaseUrl && cfg.supabaseAnonKey ? cfg : null;
   } catch { return null; }
 }

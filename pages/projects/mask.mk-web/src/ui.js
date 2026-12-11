@@ -14,6 +14,16 @@ export function buildGui(app) {
   const save = () => app.save();
 
 
+  // ---- Inputs (webcam and microphone)
+  const fIn = gui.addFolder('Inputs');
+  const restartCam = () => { save(); if (app.tracker.running) app.startCamera(); };
+  app.deviceCtrl = fIn.add(s.tracking, 'deviceId', app.camOptions || { 'Default camera': '' }).name('Camera').onChange(restartCam);
+  fIn.add(s.perf, 'cameraFps', { '30 fps': 30, '60 fps (if your webcam supports it)': 60 }).name('Webcam frame rate').onChange(restartCam);
+  fIn.add(s.perf, 'cameraRes', { '640×480 (faster)': '480p', '1280×720': '720p' }).name('Webcam resolution').onChange(restartCam);
+  app.micDeviceCtrl = fIn.add(s.audio, 'deviceId', app.micOptions || { 'Default microphone': '' }).name('Microphone').onChange(() => { save(); if (app.mic.running) app.startMic(); });
+  app.micButton = fIn.add({ toggle: () => app.toggleMic() }, 'toggle').name(app.mic.running ? 'Stop microphone' : 'Start microphone');
+  fIn.add(s.audio, 'noiseSuppression').name('Noise suppression').onChange(() => { save(); if (app.mic.running) app.startMic(); });
+
   // ---- Skin
   const fSkin = gui.addFolder('Skin');
   fSkin.add({ upload: () => app.pickSkinFile() }, 'upload').name('Upload skin PNG…');
@@ -26,6 +36,8 @@ export function buildGui(app) {
   fModel.add(s.model, 'showOuter').name('Outer layer (hat/jacket)').onChange(rebuild);
   fModel.add(s.model, 'showLegs').name('Show legs').onChange(rebuild);
   fModel.add(s.model, 'elbows').name('Bendable elbows').onChange(rebuild);
+  fModel.add(s.model, 'hair').name('Hair motion (head outer layer)').onChange(rebuild);
+  fModel.add(s.model, 'hairAmount', 0, 3, 0.05).name('Hair motion amount').onChange(save);
   fModel.add(s.model, 'scale', 0.3, 3, 0.01).name('Model scale').onChange(rebuild);
   const fModelAdv = fModel.addFolder('Advanced');
   fModelAdv.add(s.model, 'outerStyle', { '3D voxels': 'voxel', 'Flat (vanilla)': 'flat' }).name('Outer layer style').onChange(rebuild);
@@ -37,9 +49,29 @@ export function buildGui(app) {
 
   // ---- Faces
   const fFace = gui.addFolder('Expressions (faces)');
-  fFace.add({ open: () => app.editor.toggle(true) }, 'open').name('Open face editor');
+  fFace.add({ open: () => app.studio.toggle(true) }, 'open').name('Open face designer');
+  app.rigCtrls = [fFace.add(s.face.rig, 'useEyes').name('Use designed eyes').onChange(save), fFace.add(s.face.rig, 'useMouth').name('Use designed mouth').onChange(save)];
+  fFace.add({ open: () => app.editor.toggle(true) }, 'open').name('Simple face editor (paints the skin)');
 
-  // ---- Microphone
+  // ---- Nametag
+  const fTag = gui.addFolder('Nametag');
+  fTag.add(s.nametag, 'enabled').name('Show nametag').onChange(save);
+  fTag.add(s.nametag, 'text').name('Name').onChange(save);
+  fTag.add(s.nametag, 'mode', {
+    'Static (billboard)': 'static',
+    'Rotate (follow head yaw)': 'rotate',
+    'Flat 3D (attached to head)': 'flat3d',
+  }).name('Attach mode').onChange(save);
+  fTag.add(s.nametag, 'font', { 'Minecraft': 'minecraft', 'Clean': 'clean' }).name('Font').onChange(save);
+  fTag.add(s.nametag, 'scale', 0.3, 3, 0.05).name('Size').onChange(save);
+  fTag.add(s.nametag, 'offsetY', 0, 24, 0.5).name('Height above head').onChange(save);
+  fTag.add(s.nametag, 'fontSize', 16, 128, 1).name('Text sharpness').onChange(save);
+  fTag.addColor(s.nametag, 'color').name('Text colour').onChange(save);
+  fTag.addColor(s.nametag, 'bgColor').name('Background colour').onChange(save);
+  fTag.add(s.nametag, 'bgAlpha', 0, 1, 0.01).name('Background opacity').onChange(save);
+  fTag.add(s.nametag, 'shadow').name('Text drop shadow').onChange(save);
+  fTag.close();
+
   const fMic = gui.addFolder('Mouth (mic + face)');
   fMic.add(s.audio, 'source', {
     'Mic or face (either opens it)': 'either',
@@ -47,8 +79,6 @@ export function buildGui(app) {
     'Microphone only': 'mic',
     'Face tracking only': 'face',
   }).name('Mouth source').onChange(save);
-  app.micButton = fMic.add({ toggle: () => app.toggleMic() }, 'toggle').name(app.mic.running ? 'Stop microphone' : 'Start microphone');
-  app.micDeviceCtrl = fMic.add(s.audio, 'deviceId', app.micOptions || { 'Default microphone': '' }).name('Microphone').onChange(() => { save(); if (app.mic.running) app.startMic(); });
   fMic.add(s.audio, 'gain', -20, 30, 0.5).name('Mic boost (dB)').onChange(save);
   const fMicAdv = fMic.addFolder('Thresholds');
   fMicAdv.add(s.audio, 'quietDb', -90, -5, 0.5).name('Talking threshold (dB)').onChange(save);
@@ -56,12 +86,10 @@ export function buildGui(app) {
   fMicAdv.add(s.audio, 'faceQuiet', 0.02, 0.9, 0.01).name('Face: talking threshold').onChange(save);
   fMicAdv.add(s.audio, 'faceLoud', 0.05, 1, 0.01).name('Face: wide-open threshold').onChange(save);
   fMicAdv.add(s.audio, 'holdMs', 0, 500, 10).name('Keep mouth open (ms)').onChange(save);
-  fMicAdv.add(s.audio, 'noiseSuppression').name('Noise suppression').onChange(() => { save(); if (app.mic.running) app.startMic(); });
   fMicAdv.close();
 
   // ---- Tracking
   const fTrack = gui.addFolder('Face tracking');
-  app.deviceCtrl = fTrack.add(s.tracking, 'deviceId', app.camOptions || { 'Default camera': '' }).name('Camera').onChange(() => { save(); if (app.tracker.running) app.startCamera(); });
   fTrack.add(s.tracking, 'showPreview').name('Show webcam preview').onChange(() => { app.applyScene(); save(); });
   fTrack.add(s.tracking, 'mirror').name('Mirror (like a mirror)').onChange(save);
   fTrack.add(s.tracking, 'smoothing', 0, 0.95, 0.01).name('Smoothing').onChange(save);
@@ -182,12 +210,9 @@ export function buildGui(app) {
 
   // ---- Performance
   const fPerf = gui.addFolder('Performance');
-  const restartCam = () => { save(); if (app.tracker.running) app.startCamera(); };
   const perf = () => { app.applyPerf(); save(); };
   fPerf.add(s.perf, 'showFps').name('Show FPS counter').onChange(perf);
   fPerf.add({ go: () => app.fastPreset() }, 'go').name('Fast preset (slower PCs)');
-  fPerf.add(s.perf, 'cameraFps', { '30 fps': 30, '60 fps (if your webcam supports it)': 60 }).name('Webcam frame rate').onChange(restartCam);
-  fPerf.add(s.perf, 'cameraRes', { '640×480 (faster)': '480p', '1280×720': '720p' }).name('Webcam resolution').onChange(restartCam);
   fPerf.close();
   const fPerfAdv = fPerf.addFolder('Advanced');
   fPerfAdv.add(s.perf, 'bodyEvery', { 'Every frame': 1, 'Every 2nd frame': 2, 'Every 3rd frame': 3 }).name('Arm tracking runs').onChange(perf);
@@ -231,10 +256,10 @@ export function buildGui(app) {
   for (const f of gui.foldersRecursive()) f.close();
 
   // ---- Four tabs instead of thirteen headings; one section open at a time.
-  const TITLES = [[fTrack, 'Face tracking'], [fMic, 'Mouth'], [fArms, 'Arms & hands'], [fSkin, 'Skin'], [fModel, 'Model'], [fFace, 'Expressions'],
+  const TITLES = [[fIn, 'Inputs'], [fTag, 'Nametag'], [fTrack, 'Face tracking'], [fMic, 'Mouth'], [fArms, 'Arms & hands'], [fSkin, 'Skin'], [fModel, 'Model'], [fFace, 'Expressions'],
     [fAnim, 'Idle motion'], [fPoses, 'Poses'], [fLight, 'Lighting'], [fScene, 'Background & camera'], [fObs, 'OBS'], [fPerf, 'Performance'], [fPre, 'Files']];
   for (const [f, t] of TITLES) f.title(t);
-  const TABS = [['Track', [fTrack, fMic, fArms]], ['Avatar', [fSkin, fModel, fFace, fAnim, fPoses]], ['Scene', [fLight, fScene]], ['Output', [fObs, fPerf, fPre]]];
+  const TABS = [['Track', [fIn, fTrack, fMic, fArms]], ['Avatar', [fSkin, fModel, fFace, fTag, fAnim, fPoses]], ['Scene', [fLight, fScene]], ['Output', [fObs, fPerf, fPre]]];
   const bar = document.createElement('div');
   bar.className = 'cal-tabs'; bar.setAttribute('role', 'tablist');
   const buttons = TABS.map(([name]) => {
@@ -254,6 +279,6 @@ export function buildGui(app) {
     if (!changed._closed && fs.includes(changed)) for (const o of fs) if (o !== changed) o.close();
   });
   show(app.guiTab || 'Track');
-  if (!app.gui) fTrack.open();
+  if (!app.gui) fIn.open();
   return gui;
 }

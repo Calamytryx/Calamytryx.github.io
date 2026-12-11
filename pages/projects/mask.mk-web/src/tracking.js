@@ -155,7 +155,6 @@ export class FaceTracker {
     return devices.filter((d) => d.kind === 'videoinput');
   }
 
-  /** Call every animation frame. Returns true when a new measurement arrived. */
   /** The current webcam frame, drawn at its real size into this.frame (a canvas). */
   copyFrame(v, w = v.videoWidth, h = v.videoHeight) {
     const c = (this.frame ||= document.createElement('canvas'));
@@ -164,12 +163,14 @@ export class FaceTracker {
     return c;
   }
 
-  poll() {
+  /** Call every frame. Returns true when a new measurement arrived. hidden: video frame callbacks are paused (window hidden or minimised). */
+  poll(hidden = document.hidden) {
     const v = this.video;
     if (!this.landmarker || !this.stream) return false;
     let frame;
-    if (document.hidden && this.capture) {
-      // Minimised/covered window: pull the newest camera frame directly (async), use it on the next tick.
+    if (hidden && this.capture) {
+      // Minimised/covered window: the <video> element stops rendering (its clock freezes), so pull the newest
+      // camera frame straight from the track (async) and use it on the next tick.
       if (!this._grabbing) {
         this._grabbing = true;
         this.capture.grabFrame()
@@ -184,7 +185,7 @@ export class FaceTracker {
       bm.close();
     } else {
       if (v.readyState < 2) return false;
-      if ('requestVideoFrameCallback' in v && !document.hidden) {
+      if ('requestVideoFrameCallback' in v && !hidden) {
         if (!this.newFrame) return false;              // no new webcam frame since last time
         this.newFrame = false;
       } else {
@@ -223,21 +224,32 @@ export class FaceTracker {
     this._e.setFromQuaternion(this._q, 'YXZ');
     const bs = {};
     for (const c of res.faceBlendshapes?.[0]?.categories ?? []) bs[c.categoryName] = c.score;
+    const b = (name) => bs[name] ?? 0;
     this.raw = {
       yaw: this._e.y, pitch: this._e.x, roll: this._e.z,
       x: this._p.x, y: this._p.y, z: this._p.z,            // centimetres-ish, camera space
       blinkL: bs.eyeBlinkLeft ?? 0, blinkR: bs.eyeBlinkRight ?? 0,  // subject's own left/right
       jaw: bs.jawOpen ?? 0,
+      // For the designed face (facerig.js). + = towards the subject's own left / up / raised / smiling.
+      gazeX: (b('eyeLookOutLeft') + b('eyeLookInRight') - b('eyeLookInLeft') - b('eyeLookOutRight')) / 2,
+      gazeY: (b('eyeLookUpLeft') + b('eyeLookUpRight') - b('eyeLookDownLeft') - b('eyeLookDownRight')) / 2,
+      browL: (b('browInnerUp') + b('browOuterUpLeft')) / 2 - b('browDownLeft'),
+      browR: (b('browInnerUp') + b('browOuterUpRight')) / 2 - b('browDownRight'),
+      smile: (b('mouthSmileLeft') + b('mouthSmileRight') - b('mouthFrownLeft') - b('mouthFrownRight')) / 2,
     };
     this.lastSeen = now;
     return true;
   }
 }
 
+// Designed-face values (pose.expr), in avatar space: gx + = towards the viewer's right, gy + = up,
+// brows + = raised, smile + = smiling (- = frowning), lids 0 = open .. 1 = shut. L / R = the avatar's own eyes.
+const NO_EXPR = { gx: 0, gy: 0, browL: 0, browR: 0, smile: 0, lidL: 0, lidR: 0 };
+
 /** Turns raw tracker output into a smoothed avatar pose. */
 export class PoseFilter {
   constructor() {
-    this.pose = { headYaw: 0, headPitch: 0, headRoll: 0, lean: 0, blinkL: false, blinkR: false, mouthLevel: 0, talk: 0, t: 0, lost: false };
+    this.pose = { headYaw: 0, headPitch: 0, headRoll: 0, lean: 0, blinkL: false, blinkR: false, mouthLevel: 0, talk: 0, t: 0, lost: false, expr: { ...NO_EXPR } };
     this.reset();
   }
 
@@ -265,7 +277,7 @@ export class PoseFilter {
     }
     const good = raw && !this.rejected ? raw : null;
 
-    let target, returning = false;
+    let target, returning = false, exprTarget = NO_EXPR;
     if (good) {
       const n = tr.neutral, k = tr.headSensitivity, m = tr.mirror ? -1 : 1;
       const clamp = (v, a) => Math.max(-a, Math.min(a, v));
@@ -284,6 +296,21 @@ export class PoseFilter {
       if (!tr.winks) L = R = (good.blinkL + good.blinkR) / 2 > th;
       if (tr.mirror) [L, R] = [R, L];
       p.blinkL = L && tr.detectBlinks; p.blinkR = R && tr.detectBlinks;
+      // Designed face: relative to the calibrated face, scaled so a clear expression reaches about 1.
+      const c = (v) => clamp(v, 1);
+      // Eyelids: open at rest (calibrated, else just under the threshold), shut at the blink threshold.
+      const lid = (v, rest) => {
+        const open = Math.min(th - 0.05, Math.max(th - 0.25, rest == null ? th - 0.15 : rest + 0.05));
+        return tr.detectBlinks ? Math.max(0, Math.min(1, (v - open) / (th - open))) : 0;
+      };
+      let lidL = lid(good.blinkL, n.blinkL), lidR = lid(good.blinkR, n.blinkR);
+      if (!tr.winks) lidL = lidR = (lidL + lidR) / 2;
+      let browL = c((good.browL - (n.browL || 0)) * 2.5), browR = c((good.browR - (n.browR || 0)) * 2.5);
+      if (tr.mirror) { [lidL, lidR] = [lidR, lidL]; [browL, browR] = [browR, browL]; }
+      exprTarget = {
+        gx: c((good.gazeX - (n.gazeX || 0)) * 2 * m), gy: c((good.gazeY - (n.gazeY || 0)) * 2),
+        smile: c((good.smile - (n.smile || 0)) * 2), browL, browR, lidL, lidR,
+      };
     } else {
       // Face lost: stay where we were (optionally drift back to centre after a while).
       if (!this.lostSince) this.lostSince = now;
@@ -305,6 +332,8 @@ export class PoseFilter {
       const lim = key === 'lean' ? maxStep * 0.5 : maxStep;
       p[key] += Math.max(-lim, Math.min(lim, step));
     }
+    const ke = 1 - Math.exp(-dt / 0.04);   // light smoothing: expressions should feel instant
+    for (const key in NO_EXPR) p.expr[key] += (exprTarget[key] - p.expr[key]) * ke;
     return p;
   }
 }

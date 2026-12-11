@@ -1,4 +1,4 @@
-# mask.mk 1.2.0
+# mask.mk 1.3.0
 
 Webcam (or phone) face tracking for a 3D Minecraft-skin avatar, built for OBS. By calamytryx.
 Runs fully offline: the server, UI, tracking engine and models are inside one ~16 MB binary. Pages are locked to the app
@@ -6,15 +6,28 @@ Runs fully offline: the server, UI, tracking engine and models are inside one ~1
 
 OBS Browser Source URL: http://localhost:8417/overlay   (transparent, no UI effects)
 
+## What's new in 1.3.0
+Merged from the upstream MC Skin VTuber Studio 1.0.3 update (your skin, faces, look, phone pairing and Android app are kept):
+- Face designer: draw your own eyes, brows, pupils, closed eyes and mouth shapes; they follow your gaze, brows, lids and smile
+  (Avatar > Expressions > Open face designer). It is opt-in: mask.mk keeps starting with its own painted faces. Its defaults are
+  tuned to the default skin (brown brows, red pupils, mouth on row 6) if you switch it on.
+- Nametags above the avatar (Avatar > Nametag): static, head-turning or fully attached; Minecraft or Monocraft font, colours, shadow.
+- Hair motion: the head's outer layer trails your head movement (on for new installs).
+- Inputs section (Track): camera, mic, resolution and fps in one place.
+- Expression data (gaze, brows, smile) is sent to OBS with every pose, also from a paired phone.
+- Version label bottom-right; "Blinking looking strange?" tip after you change skin.
+- Fixed (mine): since 1.1.0, an OBS browser source that was already open when the app started got no avatar until you refreshed
+  it. The app now learns about waiting overlays on connect.
+
 ## What is in the download
 | File | What it is |
 |---|---|
-| mask.mk-1.2.0-x86_64.AppImage | Linux (any distro with glibc 2.39+; Arch: install fuse2 or use --appimage-extract-and-run) |
-| mask.mk_Setup_1.2.0.exe | Windows installer, per-user, no admin |
-| mask.mk-1.2.0-windows-portable.zip | Windows, unzip and run |
-| mask.mk-1.2.0.apk | Android 7+ (standalone, or phone-as-tracker for the PC app) |
-| mask.mk-1.2.0-web.zip | The web version: static files for any HTTPS host (installable, works offline) |
-| mask-mk-1.2.0-source.tar.gz | Source |
+| mask.mk-1.3.0-x86_64.AppImage | Linux (any distro with glibc 2.39+; Arch: install fuse2 or use --appimage-extract-and-run) |
+| mask.mk_Setup_1.3.0.exe | Windows installer, per-user, no admin |
+| mask.mk-1.3.0-windows-portable.zip | Windows, unzip and run |
+| mask.mk-1.3.0.apk | Android 7+ (standalone, or phone-as-tracker for the PC app) |
+| mask.mk-1.3.0-web.zip | The web version: static files for any HTTPS host (installable, works offline) |
+| mask-mk-1.3.0-source.tar.gz | Source |
 
 ## Run
 - Desktop: opens in its own window using a Chromium-based browser you already have (Edge on Windows). Closing it quits.

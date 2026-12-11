@@ -66,5 +66,6 @@ export function packPose(p) {
     headYaw: p.headYaw, headPitch: p.headPitch, headRoll: p.headRoll, lean: p.lean,
     blinkL: p.blinkL, blinkR: p.blinkR, mouthLevel: p.mouthLevel, talk: p.talk,
     arms: p.arms && { left: arm(p.arms.left), right: arm(p.arms.right) },
+    expr: p.expr && Object.fromEntries(Object.entries(p.expr).map(([k, v]) => [k, +v.toFixed(2)])),
   };
 }

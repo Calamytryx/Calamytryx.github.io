@@ -1,5 +1,5 @@
 // Pixel editor for the expression faces (Normal / Eyes closed / Talking / Wide).
-import { FACE_STATES, HEAD_SIDES, emptyPatch, composeState, visibleFace, facePalette, autoPatches } from './faces.js';
+import { FACE_STATES, HEAD_SIDES, emptyPatch, composeState, visibleFace, facePalette, autoPatches, patchSize, editPatch, resizePatch } from './faces.js';
 
 const CELL = 34;
 const SIDE_LABELS = { front: 'Front', back: 'Back', left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
@@ -63,12 +63,14 @@ export class FaceEditor {
   get patches() { return this.app.settings.face.patches; }
   get layers() { return (this.app.settings.face.layers ||= {}); }
   get layer() { return this.layers[this.tab] || 'auto'; }
-  /** The patch being edited: this face's front (the face) or another side of the head. */
+  /** Cells per side of the grid: one per skin texel (16 on an HD 128×128 skin). */
+  get n() { return patchSize(this.app.skin); }
+  /** The patch being edited: this face's front (the face) or another side of the head. With create, made or resized to the grid. */
   patch(create = false) {
-    if (this.side === 'front') return create ? (this.patches[this.tab] ||= emptyPatch()) : this.patches[this.tab];
+    if (this.side === 'front') return create ? editPatch(this.patches, this.tab, this.n) : this.patches[this.tab];
     const sides = (this.app.settings.face.sides ||= {});
     if (!create) return sides[this.tab]?.[this.side];
-    return ((sides[this.tab] ||= {})[this.side] ||= emptyPatch());
+    return editPatch((sides[this.tab] ||= {}), this.side, this.n);
   }
 
   bind() {
@@ -101,8 +103,8 @@ export class FaceEditor {
 
     const cellAt = (e) => {
       const r = this.canvas.getBoundingClientRect();
-      const c = Math.floor(((e.clientX - r.left) / r.width) * 8), row = Math.floor(((e.clientY - r.top) / r.height) * 8);
-      return c >= 0 && c < 8 && row >= 0 && row < 8 ? row * 8 + c : -1;
+      const n = this.n, c = Math.floor(((e.clientX - r.left) / r.width) * n), row = Math.floor(((e.clientY - r.top) / r.height) * n);
+      return c >= 0 && c < n && row >= 0 && row < n ? row * n + c : -1;
     };
     let mode = null;
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -136,9 +138,8 @@ export class FaceEditor {
 
   pick(i) {
     const img = this.faceImage;
-    const s = this.app.skin.scale;
-    const c = i % 8, r = i >> 3;
-    const k = ((r * s) * img.width + c * s) * 4;
+    const n = this.n, t = img.width / n;   // texels per cell
+    const k = (Math.floor(Math.floor(i / n) * t) * img.width + Math.floor((i % n) * t)) * 4;
     this.color = '#' + [0, 1, 2].map((o) => img.data[k + o].toString(16).padStart(2, '0')).join('');
     this.tool = 'pencil';
     this.refreshTools();
@@ -167,7 +168,11 @@ export class FaceEditor {
     this.el.querySelector('.fe-whole').checked = this.wholeHead;
     this.el.querySelector('.fe-sides').hidden = !this.wholeHead;
     this.el.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('on', b.dataset.side === this.side));
-    this.el.querySelector('.fe-help').textContent = state.help;
+    const rig = this.app.settings.face.rig, eyes = !!rig?.useEyes, mouth = !!rig?.useMouth;
+    const off = state.id === 'blink' ? eyes && 'eyes' : state.id === 'neutral' ? eyes && mouth && 'eyes and mouth' : mouth && 'mouth';
+    this.el.querySelector('.fe-help').textContent = state.help + (off
+      ? ` The designed ${off} ${off === 'mouth' ? 'is' : 'are'} on, so this face isn't used (Expressions → Use designed ${off === 'mouth' ? 'mouth' : 'eyes'}).`
+      : state.id === 'neutral' && (eyes || mouth) ? ` The designed ${eyes ? 'eyes are' : 'mouth is'} on, so only this face's ${eyes ? 'mouth' : 'eye'} rows are used.` : '');
     const copy = this.el.querySelector('.fe-copy');
     copy.innerHTML = '<option value="">Copy from…</option>' + FACE_STATES.filter((s) => s.id !== this.tab).map((s) => `<option value="${s.id}">${s.label}</option>`).join('');
     this.el.querySelector('.fe-layer').value = this.layer;
@@ -198,16 +203,17 @@ export class FaceEditor {
     const tmp = (this._tmp ||= document.createElement('canvas'));
     tmp.width = tmp.height = 8 * s;
     tmp.getContext('2d').putImageData(this.faceImage, 0, 0);
-    const ctx = this.ctx, W = CELL * 8;
+    const ctx = this.ctx, W = CELL * 8, n = this.n, C = W / n;   // C: one cell on screen
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, W);
     ctx.drawImage(tmp, 0, 0, W, W);
-    // Grid
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    // Grid: every cell, and stronger on whole skin pixels when cells are finer (HD).
     ctx.lineWidth = 1;
-    for (let i = 1; i < 8; i++) {
-      ctx.beginPath(); ctx.moveTo(i * CELL + 0.5, 0); ctx.lineTo(i * CELL + 0.5, W); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i * CELL + 0.5); ctx.lineTo(W, i * CELL + 0.5); ctx.stroke();
+    for (let i = 1; i < n; i++) {
+      ctx.strokeStyle = i % (n / 8) ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.35)';
+      const x = Math.round(i * C) + 0.5;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, W); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(W, x); ctx.stroke();
     }
     if (this.tab === 'blink' && this.side === 'front') {
       ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.setLineDash([4, 4]);
@@ -216,28 +222,28 @@ export class FaceEditor {
     // Outer layer view: hatch the squares where the outer layer is empty (the inner face shows through).
     if (this.layer === 'outer') {
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
-      for (let i = 0; i < 64; i++) {
-        const [su, sv] = HEAD_SIDES[this.side];
-        const k = (((sv + (i >> 3)) * s) * data.width + (32 + su + i % 8) * s) * 4;
+      const [su, sv] = HEAD_SIDES[this.side], t = (8 * s) / n;
+      for (let i = 0; i < n * n; i++) {
+        const k = ((sv * s + Math.floor(Math.floor(i / n) * t)) * data.width + (32 + su) * s + Math.floor((i % n) * t)) * 4;
         if (data.data[k + 3] >= 128) continue;
-        const x = (i % 8) * CELL, y = (i >> 3) * CELL;
-        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x, y, CELL, CELL);
+        const x = (i % n) * C, y = Math.floor(i / n) * C;
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x, y, C, C);
         ctx.beginPath();
-        for (let d = 8; d < CELL * 2; d += 8) { ctx.moveTo(x + Math.max(0, d - CELL), y + Math.min(d, CELL)); ctx.lineTo(x + Math.min(d, CELL), y + Math.max(0, d - CELL)); }
+        for (let d = 8; d < C * 2; d += 8) { ctx.moveTo(x + Math.max(0, d - C), y + Math.min(d, C)); ctx.lineTo(x + Math.min(d, C), y + Math.max(0, d - C)); }
         ctx.stroke();
       }
     }
     // Corner marks on painted squares
-    const p = this.patch() || [];
-    for (let i = 0; i < 64; i++) {
+    const p = this.patch() ? resizePatch(this.patch(), n) : [], mark = Math.min(10, C / 2);
+    for (let i = 0; i < n * n; i++) {
       if (!p[i]) continue;
-      const x = (i % 8) * CELL, y = (i >> 3) * CELL;
+      const x = (i % n) * C, y = Math.floor(i / n) * C;
       ctx.fillStyle = '#d4685a';
-      ctx.beginPath(); ctx.moveTo(x + CELL, y); ctx.lineTo(x + CELL, y + 10); ctx.lineTo(x + CELL - 10, y); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x + C, y); ctx.lineTo(x + C, y + mark); ctx.lineTo(x + C - mark, y); ctx.fill();
     }
     if (this.hover >= 0) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.strokeRect((this.hover % 8) * CELL + 1, (this.hover >> 3) * CELL + 1, CELL - 2, CELL - 2);
+      ctx.strokeRect((this.hover % n) * C + 1, Math.floor(this.hover / n) * C + 1, C - 2, C - 2);
     }
   }
 }

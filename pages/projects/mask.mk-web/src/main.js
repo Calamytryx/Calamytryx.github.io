@@ -6,9 +6,11 @@ import { defaultSkin, skinFromFile, storeSkin, storedSkin, clearStoredSkin } fro
 import { loadSettings, saveSettings, mergeImported, DEFAULTS } from './settings.js';
 import { createCloud } from './cloud.js';
 import { CloudLink } from './relay.js';
+import { isDefaultRig } from './facerig.js';
 import { buildGui } from './ui.js';
 import { Mic, MouthGate, FaceMouthGate } from './audio.js';
 import { FaceEditor } from './editor.js';
+import { FaceStudio } from './studio.js';
 import { autoPatches, defaultSkinPatches } from './faces.js';
 import { drawOverlay, drawBody } from './overlay.js';
 import { ArmFilter } from './arms.js';
@@ -25,7 +27,7 @@ const params = new URLSearchParams(location.search);
 const OVERLAY = location.pathname.startsWith('/overlay') || params.has('overlay');
 // /overlay?key=… is a signed-in user's overlay on the hosted site (the key is secret, per user).
 const OVERLAY_KEY = OVERLAY && /^[0-9a-f]{32}$/.test(params.get('key') || '') ? params.get('key') : null;
-// Running from the local server (npm start / start.bat), which also stores shared state.
+// Running from the local server (the mask.mk desktop app), which also stores shared state.
 const LOCAL_SERVER = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 // A browser that had an overlay key before this visit may already have OBS set up (see connectLink).
 const HAD_OVERLAY_KEY = (() => { try { return !!localStorage.getItem('mcvt.overlayKey'); } catch { return false; } })();
@@ -75,6 +77,7 @@ class App {
     this.stage = new Stage($('stage'));
     this.avatar = new Avatar();
     this.stage.scene.add(this.avatar.root);
+    this.stage.scene.add(this.avatar.nametag.group);
     this.tracker = new FaceTracker($('video'));
     this.tracker.onEnded = () => this.reconnectCamera();
     this.phone = new PhoneSource();     // a phone streaming its own tracking results (wins over the webcam while live)
@@ -106,7 +109,9 @@ class App {
     this.skin ||= (OVERLAY ? null : await storedSkin()) || await defaultSkin();
     if (!OVERLAY) this.defaultSkinURL = (await defaultSkin()).dataURL;   // to recognise it when saved elsewhere
     if (!this.settings.face.patches) this.regenerateFaces(true);
-    if (!OVERLAY) this.editor = new FaceEditor(this);
+    if (!OVERLAY) this.fitDefaultFace();   // the overlay can't tell the default skin: it shows what it's sent
+    if (firstVisit) this.newInstallDefaults();
+    if (!OVERLAY) { this.editor = new FaceEditor(this); this.studio = new FaceStudio(this); }
     this.rebuildModel();
     this.built = true;
     this.applyLighting();
@@ -114,7 +119,7 @@ class App {
     this.stage.setCamera(this.settings.scene.camera || CAMERA_PRESETS.upper);
 
     this.connectLink();
-    this.last = this.lastRender = this.lastPoseSent = performance.now();
+    this.last = this.lastRender = this.lastPoseSent = this.lastAnimFrame = performance.now();
     this.renderCount = 0; this.renderFps = 0; this.fpsT = this.last;
     this.applyPerf();
     this.stage.renderer.setAnimationLoop(() => this.frame());
@@ -132,6 +137,7 @@ class App {
       return;
     }
 
+    import('../config.js').then((c) => { if (c.default?.version) $('version').textContent = `v${c.default.version}`; }).catch(() => {});
     this.stage.controls.addEventListener('end', () => { this.settings.scene.camera = this.stage.getCamera(); this.save(); });
     this.stage.controls.addEventListener('change', () => {
       const now = performance.now();
@@ -289,25 +295,24 @@ class App {
   }
 
   /**
-   * Browsers stop animation frames when the window is minimised or covered (e.g. by OBS).
-   * A worker timer keeps tracking and sending poses to OBS while the page is hidden.
+   * Browsers stop or slow animation frames when the window is minimised or covered (e.g. by OBS).
+   * A worker timer keeps tracking and sending poses to OBS whenever animation frames stall.
+   * (Not document.hidden: Electron keeps that false when the window is minimised, since backgroundThrottling is off.)
    */
   setupBackgroundTicks() {
-    const src = 'let t=null;onmessage=(e)=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data);};';
+    const src = 'setInterval(()=>postMessage(0),1000/30);';
     this.ticker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-    this.ticker.onmessage = () => { if (document.hidden) this.frame(); };
-    const update = () => this.ticker.postMessage(document.hidden ? 1000 / 30 : 0);
-    document.addEventListener('visibilitychange', update);
-    update();
+    this.ticker.onmessage = () => { if (performance.now() - this.lastAnimFrame > 100) this.frame(true); };
   }
 
-  frame() {
+  frame(background = false) {
     const now = performance.now();
     if (this.overlay) return this.overlayFrame(now);
-    const hidden = document.hidden;
+    if (!background) this.lastAnimFrame = now;
+    const hidden = document.hidden || background;
     // Tracking runs every display frame, so no webcam frames are missed even when rendering is capped.
     const trk = this.src, fromPhone = trk === this.phone;
-    if (trk.running && trk.poll()) this.freshTrack = true;
+    if (trk.running && trk.poll(hidden)) this.freshTrack = true;
     document.body.classList.toggle('phone-on', fromPhone);
     // First start: keep "please wait" up until a webcam frame has actually been tracked.
     if (this.busyWait && (this.tracker.seq > this.busyWait.seq || now > this.busyWait.until || !this.tracker.running)) {
@@ -315,14 +320,7 @@ class App {
       this.busyWait = null;
       this.hideBusy();
     }
-    const cap = this.settings.perf.fpsCap;
-    if (cap) {
-      const interval = 1000 / cap, elapsed = now - this.lastRender;
-      if (elapsed < interval - 0.5) return;
-      // Step by exactly one interval so the average hits the cap on any refresh rate
-      // (now - elapsed % interval overshot: a frame just under one interval didn't advance the clock).
-      this.lastRender = elapsed > interval * 2 ? now : this.lastRender + interval;
-    }
+    if (!hidden && this.overCap(now)) return;   // the cap limits drawing; hidden frames only track and send to OBS
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const fresh = this.freshTrack;
@@ -343,21 +341,37 @@ class App {
     pose = this.poses.apply(pose, this.settings, dt, now / 1000);
     const forced = this.editor.previewState();
     if (forced) pose = { ...pose, blinkR: forced.eyeR, blinkL: forced.eyeL, mouthLevel: forced.mouth, talk: 0 };
+    pose = this.studio.apply(pose);   // the Face designer's test sliders, while it's open
     // Stream the pose to OBS overlays (at most ~60 times a second).
     if (this.overlays && now - this.lastPoseSent > 15) { this.lastPoseSent = now; this.link?.send(packPose(pose)); }
     if (hidden) return;   // nobody can see this window: skip drawing, keep tracking
     this.avatar.update(pose, this.settings);
+    this.avatar.updateNametag(this.stage.camera, this.settings);
     this.stage.render();
+    this.studio.draw();
     this.countFps(now);
+  }
+
+  /** True when drawing now would exceed Max render FPS (the overlay gets it from the control page's settings). */
+  overCap(now) {
+    const cap = this.settings.perf.fpsCap;
+    if (!cap) return false;
+    const interval = 1000 / cap, elapsed = now - this.lastRender;
+    if (elapsed < interval - 0.5) return true;
+    // Step by exactly one interval so the average hits the cap on any refresh rate
+    // (now - elapsed % interval overshot: a frame just under one interval didn't advance the clock).
+    this.lastRender = elapsed > interval * 2 ? now : this.lastRender + interval;
+    return false;
   }
 
   /** OBS overlay: animate the model from the latest pose the control page sent. */
   overlayFrame(now) {
+    if (this.overCap(now)) return;
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const r = this.remotePose;
     const p = (this._rp ||= {
-      headYaw: 0, headPitch: 0, headRoll: 0, lean: 0, blinkL: false, blinkR: false, mouthLevel: 0, talk: 0, t: 0,
+      headYaw: 0, headPitch: 0, headRoll: 0, lean: 0, blinkL: false, blinkR: false, mouthLevel: 0, talk: 0, t: 0, expr: {},
       arms: { left: { q: new THREE.Quaternion(), qe: new THREE.Quaternion(), w: 0, seen: false }, right: { q: new THREE.Quaternion(), qe: new THREE.Quaternion(), w: 0, seen: false } },
     });
     p.t += dt;
@@ -366,6 +380,7 @@ class App {
       const k = r.relayed ? 1 - Math.exp(-dt / 0.09) : 1;
       for (const key of ['headYaw', 'headPitch', 'headRoll', 'lean', 'talk']) p[key] += ((r[key] || 0) - p[key]) * k;
       for (const key of ['blinkL', 'blinkR', 'mouthLevel']) p[key] = r[key];
+      for (const key in r.expr) p.expr[key] = (p.expr[key] || 0) + (r.expr[key] - (p.expr[key] || 0)) * k;
       for (const side of ['left', 'right']) {
         const src = r.arms?.[side], dst = p.arms[side];
         if (!src) { dst.w = 0; continue; }
@@ -375,6 +390,7 @@ class App {
       }
     }
     this.avatar.update(p, this.settings);
+    this.avatar.updateNametag(this.stage.camera, this.settings);
     this.stage.render();
   }
 
@@ -424,6 +440,18 @@ class App {
   /** Re-guess the expression faces from the skin (unless the user has painted their own). */
   /** Is this the default skin (also when it was saved in the browser)? */
   isDefaultSkin(skin) { return !!skin && (skin.isDefault || (!!this.defaultSkinURL && skin.dataURL === this.defaultSkinURL)); }
+  /** New installs (and Reset everything) start with these on; settings saved by older versions keep them off. */
+  newInstallDefaults() {
+    const rig = this.settings.face.rig;
+    rig.useEyes = rig.useMouth = false;   // mask.mk starts with its own painted faces (Avatar > Expressions); the Face designer is opt-in
+    this.settings.model.hair = true;
+  }
+  /** The default skin's Default face (its eyes and mouth painted out) belongs to that skin, unless it was edited. */
+  fitDefaultFace() {
+    const P = this.settings.face.patches, def = defaultSkinPatches().designed;
+    if (this.isDefaultSkin(this.skin)) P.designed ||= def;
+    else if (JSON.stringify(P.designed) === JSON.stringify(def)) delete P.designed;
+  }
   regenerateFaces(force = false) {
     const f = this.settings.face;
     if (!force && !f.autoGenerated) return false;
@@ -465,11 +493,22 @@ class App {
   // ---------------------------------------------------------------- skins
   setSkin(skin, label) {
     this.skin = skin;
+    // The default design only fits the default skin: loading another one turns it off, unless the design was edited.
+    const rig = this.settings.face.rig;
+    if (!this.isDefaultSkin(skin) && isDefaultRig(rig)) { rig.useEyes = rig.useMouth = false; this.rigCtrls?.forEach((c) => c.updateDisplay()); }
     storeSkin(skin.dataURL);
     const regenerated = this.regenerateFaces();
+    this.fitDefaultFace();
     this.rebuildModel();
     this.save();
     this.toast(`${label} loaded${skin.slim ? ' (slim arms detected)' : ''}${regenerated ? '' : '. Your painted faces were kept'}`);
+    this.blinkTip();
+  }
+  /** After a skin change, a corner tip: the blink face is guessed from the skin and may not fit it. */
+  blinkTip() {
+    $('blink-tip').classList.add('show');
+    clearTimeout(this._tipT);
+    this._tipT = setTimeout(() => $('blink-tip').classList.remove('show'), 10000);
   }
   pickSkinFile() { $('file-skin').click(); }
 
@@ -509,7 +548,7 @@ class App {
   async loadSkinFile(file) {
     try { this.setSkin(await skinFromFile(file), file.name); } catch (e) { this.toast(e.message, true); }
   }
-  async resetSkin() { clearStoredSkin(); this.skin = await defaultSkin(); this.regenerateFaces(); this.rebuildModel(); this.save(); this.toast('Using the default skin'); }
+  async resetSkin() { clearStoredSkin(); this.skin = await defaultSkin(); this.regenerateFaces(); this.fitDefaultFace(); this.rebuildModel(); this.save(); this.toast('Using the default skin'); this.blinkTip(); }
 
   // ---------------------------------------------------------------- webcam
   async toggleCamera() { if (this.tracker.running) this.stopCamera(); else this.startCamera(); }
@@ -716,7 +755,8 @@ class App {
   calibrate() {
     const r = this.src.raw;
     if (!r) return this.toast('Start the webcam (or the phone tracker) and face the camera first', true);
-    this.settings.tracking.neutral = { yaw: r.yaw, pitch: r.pitch, roll: r.roll, x: r.x, y: r.y };
+    this.settings.tracking.neutral = { yaw: r.yaw, pitch: r.pitch, roll: r.roll, x: r.x, y: r.y,
+      gazeX: r.gazeX, gazeY: r.gazeY, browL: r.browL, browR: r.browR, smile: r.smile, blinkL: r.blinkL, blinkR: r.blinkR };   // your resting face, for the designed face
     this.save();
     this.toast('Calibrated: this is now your neutral pose');
   }
@@ -761,6 +801,7 @@ class App {
   resetAll() {
     if (!confirm('Reset all settings to defaults? (Your skin is kept.)')) return;
     this.settings = DEFAULTS();
+    this.newInstallDefaults();
     this.saveAndReload();
   }
 
@@ -773,6 +814,9 @@ class App {
   // ---------------------------------------------------------------- input & HUD
   setupInput() {
     $('ui-toggle').addEventListener('click', () => this.toggleUi());
+    const tip = $('blink-tip');
+    tip.querySelector('.x').addEventListener('click', () => tip.classList.remove('show'));
+    tip.querySelector('.open').addEventListener('click', () => { tip.classList.remove('show'); this.studio.toggle(true); });
     // Touch screens (no keys): the Poses button opens a row of pose buttons, which stay usable with the GUI hidden.
     const list = $('pose-list');
     list.innerHTML = POSES.map((p) => `<button type="button" data-pose="${p.id}" aria-pressed="false" title="${p.label}">${p.short}</button>`).join('');
@@ -840,4 +884,9 @@ class App {
 const app = new App();
 window.__app = app;   // handy in the dev console, and used by the tests
 window.app = app;
-app.init().catch((e) => { console.error(e); document.getElementById('status-text').textContent = `Error: ${e.message}`; });
+app.init().catch((e) => {
+  console.error(e);
+  // No WebGL (graphics driver broken or blocked) is the usual reason the page stops here: say what to do.
+  const gl = /WebGL/i.test(e.message);
+  app.status(gl ? 'Could not start 3D graphics (WebGL). Update your graphics drivers and restart your computer, then try again.' : `Error: ${e.message}`, 'err');
+});
