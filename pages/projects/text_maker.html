@@ -110,7 +110,9 @@
         </div>
         <div class="tx_seg pri" role="group" aria-label="Merge">
           <button data-a="merge" type="button" title="Merge selection (shift-click to select a range)">merge</button>
-          <button data-a="unmerge" type="button" title="Unmerge selection">split</button>
+          <button data-a="unmerge" type="button" title="Unmerge selection">unmerge</button>
+          <button data-a="splitH" type="button" title="Split the first selected cell into left and right halves">split ↔</button>
+          <button data-a="splitV" type="button" title="Split the first selected cell into top and bottom halves">split ↕</button>
         </div>
         <div class="tx_seg" role="group" aria-label="Horizontal alignment">
           <button data-h="l" type="button" title="Align left" aria-label="Align left">⇤</button>
@@ -992,6 +994,29 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
       for (var r = rc.r1; r <= rc.r2; r++) for (var c = rc.c1; c <= rc.c2; c++) if (o[r][c] === r * C + c) S.rows[r][c].t = fn(S.rows[r][c].t);
       build();
     }
+    /* split a cell in half. A merged cell is cut in two; a single cell gets a new sub-column
+       (ax 1) or sub-row (ax 0), and every other cell that ended there widens to cover both halves. */
+    function splitCell(ax) {
+      var rc = rect(), r = rc.r1, c = rc.c1, x = S.rows[r][c], k = ax ? 'cs' : 'rs', o = ax ? 'rs' : 'cs';
+      snap();
+      if (x[k] > 1) {
+        var a = Math.floor(x[k] / 2), n = ax ? S.rows[r][c + a] : S.rows[r + a][c];
+        n.t = ''; n.ha = x.ha; n.va = x.va; n[k] = x[k] - a; n[o] = x[o]; x[k] = a;
+      } else {
+        insert(ax ? 1 : 0, (ax ? c : r) + 1);
+        var nw = ax ? S.rows[r][c + 1] : S.rows[r + 1][c], ow = owner(), C = S.rows[0].length, N = ax ? S.rows.length : C, seen = {};
+        nw[o] = x[o]; nw.ha = x.ha; nw.va = x.va;
+        var tk = r * C + c, nk = ax ? tk + 1 : (r + 1) * C + c;
+        for (var i = 0; i < N; i++) {
+          var key = ow[ax ? i : r][ax ? c : i], ar = Math.floor(key / C), ac = key % C, b = S.rows[ar][ac];
+          if (key === tk || key === nk || seen[key]) continue;
+          if ((ax ? ac + b.cs : ar + b.rs) - 1 === (ax ? c : r)) { b[k]++; seen[key] = 1; }
+        }
+      }
+      sel = { r1: r, c1: c, r2: r, c2: c }; build();
+    }
+    ACT.splitH = function () { splitCell(1); };
+    ACT.splitV = function () { splitCell(0); };
     var OPS = {
       mvUp: function () { mv(0, -1); }, mvDn: function () { mv(0, 1); }, mvL: function () { mv(1, -1); }, mvR: function () { mv(1, 1); },
       dupR: function () { dup(0); }, dupC: function () { dup(1); }, transpose: transpose,
