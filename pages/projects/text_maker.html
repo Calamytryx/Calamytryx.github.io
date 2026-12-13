@@ -228,6 +228,16 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
       </div>
       <p id="note" class="tx_note" hidden></p>
       <p id="lw" class="tx_note" hidden></p>
+      <p id="ww" class="tx_note" hidden>This text has emoji or CJK characters. Their rendered width depends on the font, so borders can drift; see width tuning above.</p>
+      <details class="tx_opt">
+        <summary>width tuning (emoji / CJK)</summary>
+        <div class="tx_row">
+          <label for="we">emoji width</label><select id="we"><option value="2">2 cells</option><option value="1">1 cell</option></select>
+          <label for="wc">CJK width</label><select id="wc"><option value="2">2 cells</option><option value="1">1 cell</option></select>
+          <button class="btn ghost" id="wdet" type="button">detect from this browser</button>
+        </div>
+        <p class="tx_note">Terminals draw emoji and CJK 2 cells wide, so that is the default. Many fonts draw them differently, and plain text cannot force a glyph width. If borders drift where you paste, set these to match that font, or use a monospace font with CJK and emoji support.</p>
+      </details>
       <pre id="out" aria-live="polite"></pre>
       <p id="status" class="tx_status" role="status" aria-live="polite"></p>
       <p class="tx_note">Alignment uses display width (emoji, CJK, combining marks, tabs), but final results still depend on the font that shows the text. Proportional fonts and some emoji glyphs can drift.</p>
@@ -241,12 +251,13 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
     /* ---------------- display width ---------------- */
     var seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
     var WIDE = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}\u{20000}-\u{3FFFD}]/u;
+    var WE = 2, WC = 2; /* cell width of emoji / CJK; tunable because fonts disagree */
     function gs(s) { return seg ? Array.from(seg.segment(s), function (x) { return x.segment; }) : Array.from(s); }
     function gw(g) {
       if (/^[\u0000-\u001f\u007f-\u009f]/.test(g) || /^\p{M}+$/u.test(g)) return 0;
-      if (/\p{Extended_Pictographic}/u.test(g)) return /[\uFE0F\u200D]|\p{Emoji_Presentation}/u.test(g) ? 2 : 1;
-      if (/^[\u{1F1E6}-\u{1F1FF}]{2}/u.test(g) || /\u20E3/.test(g)) return 2;
-      return WIDE.test(g) ? 2 : 1;
+      if (/\p{Extended_Pictographic}/u.test(g)) return /[\uFE0F\u200D]|\p{Emoji_Presentation}/u.test(g) ? WE : 1;
+      if (/^[\u{1F1E6}-\u{1F1FF}]{2}/u.test(g) || /\u20E3/.test(g)) return WE;
+      return WIDE.test(g) ? WC : 1;
     }
     function dw(s) { var n = 0; gs(s).forEach(function (g) { n += gw(g); }); return n; }
     function tabs(s) {
@@ -551,6 +562,7 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
       if (lim && !/^(csv|tsv|json|latex|html)$/.test(tgt)) o.text.split('\n').forEach(function (l) { var w = dw(l); mx = Math.max(mx, w); if (w > lim) over++; });
       $('lw').textContent = over ? over + ' line(s) exceed ' + lim + ' characters (longest ' + mx + '). Lower the width or max column width.' : '';
       $('lw').hidden = !over;
+      $('ww').hidden = !/[\u1100-\u11FF\u2E80-\uFFEF]|[\u{1F000}-\u{1FFFF}\u{20000}-\u{3FFFD}]/u.test(o.text);
     }
 
     /* ---------------- grid UI ---------------- */
@@ -989,6 +1001,15 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
       clear: function () { mapSel(function () { return ''; }); }
     };
     $('more').onchange = function () { var k = this.value; this.value = ''; if (OPS[k]) OPS[k](); };
+    $('we').onchange = $('wc').onchange = function () { WE = +$('we').value; WC = +$('wc').value; build(); };
+    $('wdet').onclick = function () {
+      var el = document.createElement('span'); el.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:' + getComputedStyle($('out')).font;
+      document.body.appendChild(el);
+      function m(t) { el.textContent = t; return el.getBoundingClientRect().width; }
+      var u = m('MMMMMMMMMM') / 10, e = m('🎮') / u, c = m('日') / u; el.remove();
+      $('we').value = e < 1.5 ? 1 : 2; $('wc').value = c < 1.5 ? 1 : 2; $('we').onchange();
+      say('Measured emoji ' + e.toFixed(2) + ' and CJK ' + c.toFixed(2) + ' cells in this browser font.');
+    };
     $('bd').onchange = function () { snap(); S.bd = this.value; build(); };
 
     /* ---------------- wiring ---------------- */
