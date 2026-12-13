@@ -41,9 +41,11 @@
     .tx_opt[open] summary{color:var(--blood)}
     .tx_seg button:focus-visible{outline:2px solid var(--blood);outline-offset:-2px}
     .tx_panel input[type=text]{background:var(--bg);border:2px solid var(--line);color:var(--txt);font:inherit;padding:8px;min-width:0;width:100%}
-    .tx_f{display:grid;grid-template-columns:10em 1fr 1.2fr auto auto;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);background:var(--bg);margin:6px 0}
-    .tx_f label{font-size:.8rem;color:var(--dim)}
-    @media(max-width:760px){.tx_f{grid-template-columns:1fr 1fr}}
+    .tx_f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);background:var(--bg);margin:6px 0}
+    .tx_f label{font-size:.8rem;color:var(--dim);white-space:nowrap}
+    .tx_f input[type=text]{flex:1 1 140px;width:auto}
+    .tx_f textarea{flex:2 1 220px;width:auto;min-height:56px}
+    .tx_f input[type=number]{width:4.5em}
     .tx_grid{overflow-x:auto;margin:14px 0;border:1px solid var(--line);background:var(--bg)}
     .tx_grid table{border-collapse:collapse}
     .tx_grid td{border:1px solid var(--line);padding:0;vertical-align:top}
@@ -121,11 +123,14 @@
           <button data-v="m" type="button" title="Align middle" aria-label="Align middle">↕</button>
           <button data-v="b" type="button" title="Align bottom" aria-label="Align bottom">⤓</button>
         </div>
-        <select id="addf" aria-label="Add form row">
-          <option value="">+ form row…</option>
-          <option value="field">text field</option>
-          <option value="check">checkbox</option>
-          <option value="sect">section heading</option>
+        <select id="more" aria-label="More table operations">
+          <option value="">more…</option>
+          <option value="mvUp">move row up</option><option value="mvDn">move row down</option>
+          <option value="mvL">move column left</option><option value="mvR">move column right</option>
+          <option value="dupR">duplicate row</option><option value="dupC">duplicate column</option>
+          <option value="transpose">transpose</option>
+          <option value="sortA">sort by column A→Z</option><option value="sortD">sort by column Z→A</option>
+          <option value="trim">trim cells</option><option value="upper">UPPERCASE cells</option><option value="lower">lowercase cells</option><option value="clear">clear cells</option>
         </select>
       </div>
       <details class="tx_opt">
@@ -138,6 +143,8 @@
           <label for="maxw">max width</label><input id="maxw" type="number" min="0" max="200" value="40" title="0 = no limit">
           <label for="ovf">overflow</label>
           <select id="ovf"><option value="wrap">wrap</option><option value="cut">truncate</option></select>
+          <label for="bd">borders</label>
+          <select id="bd"><option value="">style default</option><option value="all">all lines</option><option value="cols">columns only</option><option value="rows">rows only</option><option value="outer">outer only</option><option value="hdr">header line only</option><option value="none">none</option></select>
         </div>
       </details>
       <div class="tx_grid" id="grid"></div>
@@ -150,7 +157,8 @@
       <div class="tx_row">
         <label for="tool">tool</label>
         <select id="tool">
-          <option value="align">align / justify</option>
+          <option value="asis">as is</option>
+          <option value="align" selected>align / justify</option>
           <option value="box">box</option>
           <option value="banner">banner</option>
           <option value="heading">heading</option>
@@ -159,13 +167,16 @@
           <option value="tree">tree</option>
           <option value="kv">key-value block</option>
           <option value="columns">columns</option>
+          <option value="markdown">markdown</option>
+          <option value="lines">line utilities</option>
         </select>
         <label for="tw">line width</label><input id="tw" type="number" min="10" max="200" value="40">
         <span data-for="align"><label for="talign">align</label> <select id="talign"><option value="l">left</option><option value="r">right</option><option value="c" selected>center</option><option value="j">justify</option></select></span>
         <span data-for="list"><label for="tbul">bullet</label> <select id="tbul"><option value="dot">•</option><option value="dash">-</option><option value="num">1.</option></select></span>
         <span data-for="columns"><label for="tcols">columns</label> <input id="tcols" type="number" min="2" max="6" value="2"></span>
-        <label for="fancy">fancy</label>
-        <select id="fancy"><option value="">none</option><option value="bold">sans bold</option><option value="mono">monospace</option><option value="wide">fullwidth</option></select>
+        <span data-for="markdown"><label for="mda">format</label> <select id="mda"></select> <label for="mdd">for</label> <select id="mdd"></select></span>
+        <span data-for="lines"><label for="lact">action</label> <select id="lact"></select></span>
+        <label for="fancy">fancy</label><select id="fancy"></select>
       </div>
       <label for="tin" class="muted">text</label>
       <textarea id="tin" rows="7" spellcheck="false">Plain text formatter
@@ -180,33 +191,43 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
         <label for="ftype">field</label><select id="ftype"></select>
         <button class="btn" id="fadd" type="button">add field</button>
         <label for="flay">layout</label>
-        <select id="flay"><option value="stack">stacked</option><option value="kv">aligned labels</option><option value="table">table</option><option value="box">boxed</option></select>
+        <select id="flay"><option value="stack">stacked</option><option value="kv">aligned labels</option><option value="grid">multi-column</option><option value="table">label | control table</option><option value="box">boxed</option></select>
+        <label for="fcols">columns</label><input id="fcols" type="number" min="1" max="6" value="2" title="used by the multi-column layout">
         <label for="fw">width</label><input id="fw" type="number" min="20" max="200" value="48">
         <label for="ffill"><input id="ffill" type="checkbox"> fill mode</label>
+        <button class="btn ghost" id="fsend" type="button">edit as table</button>
       </div>
       <div id="flist"></div>
-      <p class="tx_note">Blank mode prints fill-in blanks. Fill mode prints your values; start a choice or dropdown option with * to mark it picked. The table layout uses the style chosen in the table tab.</p>
+      <p class="tx_note">Blank mode prints fill-in blanks; fill mode prints your values (start a choice or dropdown option with * to mark it picked). In the multi-column layout each field can span several columns. "Edit as table" sends the form to the table editor, where you can add rows and columns and merge cells freely.</p>
     </section>
 
     <section class="tx_panel tx_out">
       <h2 class="display h_md">output</h2>
       <div class="tx_row">
-        <label for="target">target</label>
+        <label for="target">output</label>
         <select id="target">
-          <option value="plain">plain text</option>
-          <option value="gh">GitHub Markdown</option>
-          <option value="reddit">Reddit Markdown</option>
-          <option value="bash">Bash terminal</option>
-          <option value="chat">chat app (code block)</option>
+          <optgroup label="text">
+            <option value="plain">plain text</option><option value="chat">chat app (code block)</option><option value="bash">Bash terminal</option><option value="comment">code comment</option>
+          </optgroup>
+          <optgroup label="markdown">
+            <option value="gh">GitHub Markdown</option><option value="reddit">Reddit Markdown</option>
+          </optgroup>
+          <optgroup label="markup">
+            <option value="html">HTML (table or pre)</option><option value="htmlpre">HTML &lt;pre&gt;</option><option value="latex">LaTeX</option><option value="bbcode">BBCode</option><option value="rst">reStructuredText</option>
+          </optgroup>
+          <optgroup label="data (table tab)">
+            <option value="csv">CSV</option><option value="tsv">TSV</option><option value="json">JSON</option>
+          </optgroup>
         </select>
-        <label for="ghm">GitHub merges</label>
-        <select id="ghm"><option value="box">box in code block</option><option value="html">HTML table</option></select>
-        <label for="ansi">ANSI color</label>
-        <select id="ansi"><option value="">off</option><option value="31">red</option><option value="32">green</option><option value="33">yellow</option><option value="34">blue</option><option value="35">magenta</option><option value="36">cyan</option></select>
+        <span data-tg="gh"><label for="ghm">merges</label> <select id="ghm"><option value="box">box in code block</option><option value="html">HTML table</option></select></span>
+        <span data-tg="bash"><label for="ansi">ANSI color</label> <select id="ansi"><option value="">off</option><option value="31">red</option><option value="32">green</option><option value="33">yellow</option><option value="34">blue</option><option value="35">magenta</option><option value="36">cyan</option></select></span>
+        <span data-tg="comment"><label for="cm">comment</label> <select id="cm"><option value="sl">// line</option><option value="hash"># line</option><option value="dash">-- line</option><option value="semi">;; line</option><option value="rem">REM</option><option value="c">/* block */</option><option value="html">&lt;!-- html --&gt;</option><option value="py">""" python """</option></select></span>
+        <label for="lim" title="Some apps cap characters per line; 0 = no limit">max chars/line</label><input id="lim" type="number" min="0" max="500" value="0">
         <button class="btn" id="copy" type="button">copy</button>
         <button class="btn ghost" id="download" type="button">download</button>
       </div>
       <p id="note" class="tx_note" hidden></p>
+      <p id="lw" class="tx_note" hidden></p>
       <pre id="out" aria-live="polite"></pre>
       <p id="status" class="tx_status" role="status" aria-live="polite"></p>
       <p class="tx_note">Alignment uses display width (emoji, CJK, combining marks, tabs), but final results still depend on the font that shows the text. Proportional fonts and some emoji glyphs can drift.</p>
@@ -295,7 +316,7 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
     var S, undo = [], redo = [], sel = { r1: 0, c1: 0, r2: 0, c2: 0 };
     function cell(t) { return { t: t || '', ha: '', va: '', rs: 1, cs: 1 }; }
     function fresh(rows) {
-      return { rows: rows, hdr: true, style: 'single', pad: 1, maxw: 40, ovf: 'wrap', cw: [] };
+      return { rows: rows, hdr: true, style: 'single', bd: '', pad: 1, maxw: 40, ovf: 'wrap', cw: [] };
     }
     function blank() { var r = []; for (var i = 0; i < 3; i++) { r.push([cell(), cell(), cell()]); } return fresh(r); }
     function snap() { undo.push(JSON.stringify(S)); if (undo.length > 100) undo.shift(); redo = []; }
@@ -427,42 +448,109 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
     }
     function q(s) { return "'" + s.replace(/'/g, "'\\''") + "'"; }
     function heredoc(t) { var d = 'EOF', n = 0; while (('\n' + t + '\n').indexOf('\n' + d + '\n') > -1) d = 'EOF_' + (++n); return "cat <<'" + d + "'\n" + t + '\n' + d; }
-    var MODE = 'text';
-    function build_out() {
-      var tgt = $('target').value, color = $('ansi').value, note = '', res, lines, plain;
-      var tabGrid = MODE === 'grid';
-      if (tabGrid) {
-        var st = STY[S.style], merged = hasMerge(), multi = S.rows.some(function (r) { return r.some(function (x) { return /\n/.test(x.t); }); });
-        plain = layout(S, st, 0).join('\n');
-        lines = layout(S, st, tgt === 'bash' && color ? color : 0).join('\n');
-        if (tgt === 'gh' || tgt === 'reddit') {
-          if (merged) {
-            note = 'Markdown pipe tables cannot merge cells, so this is a ' + (tgt === 'gh' && $('ghm').value === 'html' ? 'HTML table' : 'box table in a code block') + '. Code blocks are plain text, so merges survive.';
-            if (tgt === 'gh' && $('ghm').value === 'html') res = htmlTable(S);
-          } else if (multi && tgt === 'reddit') {
-            note = 'Reddit pipe tables cannot hold line breaks, so this is a box table in a code block.';
-          } else {
-            res = pipe(S, tgt === 'gh' ? '<br>' : ' ');
-            note = multi ? 'Line breaks became <br> for GitHub.' : '';
-          }
+    var MODE = 'text', tnote = '';
+    var BD = {
+      all: { outer: 1, vin: 1, hin: 1, hl: 1, gap: 0 }, cols: { outer: 1, vin: 1, hin: 0, hl: 1, gap: 0 },
+      rows: { outer: 1, vin: 0, hin: 1, hl: 1, gap: 1 }, outer: { outer: 1, vin: 0, hin: 0, hl: 0, gap: 1 },
+      hdr: { outer: 0, vin: 0, hin: 0, hl: 1, gap: 2 }, none: { outer: 0, vin: 0, hin: 0, hl: 0, gap: 2 }
+    };
+    function sty() {
+      var b = STY[S.style], o = BD[S.bd], r = {}, k;
+      if (!o) return b;
+      for (k in b) r[k] = b[k];
+      for (k in o) r[k] = o[k];
+      if (b.g[1] === ' ') { r.g = STY.single.g; r.hh = undefined; }
+      return r;
+    }
+    function LIM() { return Math.max(0, +$('lim').value || 0); }
+    /* shrink the max column width until every line fits the per-line character limit */
+    function fitM(M, st) {
+      var lim = LIM(); if (!lim) return M;
+      var mw = M.maxw > 0 ? M.maxw : 80, M2 = { rows: M.rows, hdr: M.hdr, pad: M.pad, ovf: M.ovf, cw: M.cw, maxw: mw };
+      for (var i = 0; i < 90 && mw > 3; i++) {
+        M2.maxw = mw; var w = 0;
+        layout(M2, st, 0).forEach(function (l) { w = Math.max(w, dw(l)); });
+        if (w <= lim) break; mw--;
+      }
+      return M2;
+    }
+    function delim(M, d) {
+      var o = owner(), C = M.rows[0].length;
+      return M.rows.map(function (row, r) { return row.map(function (x, c) { var t = o[r][c] === r * C + c ? x.t : ''; return (t.indexOf(d) > -1 || /["\n]/.test(t)) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(d); }).join('\n');
+    }
+    function jsonOut(M) {
+      var o = owner(), C = M.rows[0].length, mg = [];
+      M.rows.forEach(function (row, r) { row.forEach(function (x, c) { if (x.rs > 1 || x.cs > 1) mg.push({ row: r, col: c, rowspan: x.rs, colspan: x.cs }); }); });
+      return JSON.stringify({ rows: M.rows.map(function (row, r) { return row.map(function (x, c) { return o[r][c] === r * C + c ? x.t : ''; }); }), merges: mg }, null, 2);
+    }
+    function tex(s) { return s.replace(/[\\&%$#_{}~^]/g, function (c) { return { '\\': '\\textbackslash{}', '~': '\\textasciitilde{}', '^': '\\textasciicircum{}' }[c] || '\\' + c; }).replace(/\n/g, ' '); }
+    function latex(M) {
+      var o = owner(), C = M.rows[0].length, R = M.rows.length, al = [];
+      for (var j = 0; j < C; j++) { var a = M.rows[Math.min(1, R - 1)][j].ha; al.push(a === 'r' ? 'r' : a === 'c' ? 'c' : 'l'); }
+      var body = M.rows.map(function (row, r) {
+        var cs = [];
+        for (var c = 0; c < C; c++) {
+          var k = o[r][c], ar = Math.floor(k / C), ac = k % C, x = M.rows[ar][ac];
+          if (ar === r && ac === c) {
+            var t = tex(x.t); if (x.rs > 1) t = '\\multirow{' + x.rs + '}{*}{' + t + '}'; if (x.cs > 1) t = '\\multicolumn{' + x.cs + '}{|c|}{' + t + '}';
+            cs.push(t); c += x.cs - 1;
+          } else if (ac === c) { cs.push(x.cs > 1 ? '\\multicolumn{' + x.cs + '}{|c|}{}' : ''); c += x.cs - 1; }
         }
-      } else { plain = lines = MODE === 'form' ? runForm() : runText(); }
+        return '  ' + cs.join(' & ') + ' \\\\ \\hline';
+      });
+      return '\\begin{tabular}{|' + al.join('|') + '|}\n  \\hline\n' + body.join('\n') + '\n\\end{tabular}';
+    }
+    function comment(t, k) {
+      var L = t.split('\n'), P = { sl: '// ', hash: '# ', dash: '-- ', semi: ';; ', rem: 'REM ' };
+      if (P[k]) return L.map(function (l) { return (P[k] + l).replace(/\s+$/, ''); }).join('\n');
+      if (k === 'c') return '/*\n' + L.map(function (l) { return (' * ' + l).replace(/\s+$/, ''); }).join('\n') + '\n */';
+      if (k === 'html') return '<!--\n' + t + '\n-->';
+      return '"""\n' + t + '\n"""';
+    }
+    function build_out() {
+      var tgt = $('target').value, color = $('ansi').value, note = '', res, lines, plain, grid = MODE === 'grid', st = tgt === 'rst' ? STY.ascii : sty(), merged = hasMerge();
+      var multi = S.rows.some(function (r) { return r.some(function (x) { return /\n/.test(x.t); }); });
+      if (grid) { var M = fitM(S, st); plain = layout(M, st, 0).join('\n'); lines = layout(M, st, tgt === 'bash' && color ? color : 0).join('\n'); }
+      else { plain = lines = MODE === 'form' ? runForm() : runText(); if (MODE === 'text') note = tnote; }
+      if (tgt === 'gh' || tgt === 'reddit') {
+        if (grid && merged) {
+          note = 'Markdown pipe tables cannot merge cells, so this is a ' + (tgt === 'gh' && $('ghm').value === 'html' ? 'HTML table' : 'box table in a code block') + '. Code blocks are plain text, so merges survive.';
+          if (tgt === 'gh' && $('ghm').value === 'html') res = htmlTable(S);
+        } else if (grid && multi && tgt === 'reddit') note = 'Reddit pipe tables cannot hold line breaks, so this is a box table in a code block.';
+        else if (grid) { res = pipe(S, tgt === 'gh' ? '<br>' : ' '); note = multi ? 'Line breaks became <br> for GitHub.' : ''; }
+      } else if (tgt === 'html') res = grid ? htmlTable(S) : '<pre>' + esc(plain) + '</pre>';
+      else if (tgt === 'htmlpre') res = '<pre>' + esc(plain) + '</pre>';
+      else if (tgt === 'csv' || tgt === 'tsv') {
+        if (grid) { res = delim(S, tgt === 'csv' ? ',' : '\t'); if (merged) note = 'Merged cells are flattened: the value stays in the top-left cell.'; }
+        else note = 'CSV and TSV need the table tab; showing plain text.';
+      } else if (tgt === 'json') res = grid ? jsonOut(S) : JSON.stringify({ lines: plain.split('\n') }, null, 2);
+      else if (tgt === 'latex') {
+        if (grid) { res = latex(S); note = 'Merged cells use \\multicolumn and \\multirow (add \\usepackage{multirow}).'; }
+        else res = '\\begin{verbatim}\n' + plain + '\n\\end{verbatim}';
+      } else if (tgt === 'bbcode') res = '[code]\n' + plain + '\n[/code]';
+      else if (tgt === 'comment') res = comment(plain, $('cm').value);
+      else if (tgt === 'rst' && grid) note = 'Uses the ascii style: reStructuredText grid tables support merged cells.';
       if (res === undefined) {
         if (tgt === 'gh' || tgt === 'chat') res = fence(plain) + '\n' + plain + '\n' + fence(plain);
         else if (tgt === 'reddit') res = plain.split('\n').map(function (l) { return '    ' + l; }).join('\n');
         else if (tgt === 'bash') {
-          if (color && tabGrid) res = "printf '%b\\n' \\\n" + lines.split('\n').map(function (l) { return q(l.replace(/\\/g, '\\\\').replace(/\x1b/g, '\\033')); }).join(' \\\n');
+          if (color && grid) res = "printf '%b\\n' \\\n" + lines.split('\n').map(function (l) { return q(l.replace(/\\/g, '\\\\').replace(/\x1b/g, '\\033')); }).join(' \\\n');
           else res = heredoc(plain);
-          note = color && tabGrid ? 'ANSI colors use printf with single-quoted lines, so nothing expands in the shell.' : 'Quoted heredoc: the shell expands nothing inside it.';
+          note = color && grid ? 'ANSI colors use printf with single-quoted lines, so nothing expands in the shell.' : 'Quoted heredoc: the shell expands nothing inside it.';
         } else res = plain;
       }
-      return { text: res, note: note, raw: tgt === 'bash' && color && tabGrid ? lines : null };
+      return { text: res, note: note };
     }
     function show() {
-      var o = build_out();
+      var o = build_out(), tgt = $('target').value, lim = LIM();
       $('out').textContent = o.text;
       $('note').textContent = o.note; $('note').hidden = !o.note;
       $('out')._v = o;
+      [].forEach.call(document.querySelectorAll('[data-tg]'), function (e) { e.hidden = e.getAttribute('data-tg') !== tgt; });
+      var over = 0, mx = 0;
+      if (lim && !/^(csv|tsv|json|latex|html)$/.test(tgt)) o.text.split('\n').forEach(function (l) { var w = dw(l); mx = Math.max(mx, w); if (w > lim) over++; });
+      $('lw').textContent = over ? over + ' line(s) exceed ' + lim + ' characters (longest ' + mx + '). Lower the width or max column width.' : '';
+      $('lw').hidden = !over;
     }
 
     /* ---------------- grid UI ---------------- */
@@ -489,7 +577,7 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
         });
       });
       $('grid').innerHTML = ''; $('grid').appendChild(t);
-      $('hdr').checked = S.hdr; $('pad').value = S.pad; $('maxw').value = S.maxw; $('ovf').value = S.ovf;
+      $('hdr').checked = S.hdr; $('bd').value = S.bd || ''; $('pad').value = S.pad; $('maxw').value = S.maxw; $('ovf').value = S.ovf;
       $('cw').value = S.cw[rc.c1] || 0;
       var sb = $('styles'); sb.innerHTML = '';
       Object.keys(STY).forEach(function (k) {
@@ -556,20 +644,6 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
       for (var r = rc.r1; r <= rc.r2; r++) for (var c = rc.c1; c <= rc.c2; c++) if (o[r][c] === r * C + c) S.rows[r][c][key] = v;
       build();
     }
-    var FORM = {
-      field: function () { return [cell('Label'), cell('____________')]; },
-      check: function () { return [cell('[ ] Option'), cell('')]; },
-      sect: function () { var r = [cell('SECTION'), cell()]; r[0].cs = 2; r[0].ha = 'c'; return r; }
-    };
-    function addForm(kind) {
-      snap(); var C = S.rows[0].length, nr = FORM[kind](), at = rect().r2 + 1;
-      while (nr.length < C) nr.push(cell());
-      nr = nr.slice(0, C);
-      if (nr[0].cs > C) nr[0].cs = C;
-      S.rows.forEach(function (row, r) { row.forEach(function (x, c) { if (r < at && at <= r + x.rs - 1) x.rs++; }); });
-      S.rows.splice(at, 0, nr); sel = { r1: at, c1: 0, r2: at, c2: 0 }; build();
-    }
-
     /* ---------------- import ---------------- */
     function parseDelim(text, d) {
       var rows = [], row = [], f = '', inq = false, i, ch;
@@ -635,18 +709,40 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
     };
 
     /* ---------------- text tools ---------------- */
-    var FANCY = { bold: [0x1D5D4, 0x1D5EE, 0x1D7EC], mono: [0x1D670, 0x1D68A, 0x1D7F6], wide: [0xFF21, 0xFF41, 0xFF10] };
+    var MA = {
+      bold: [0x1D400, 0x1D41A, 0x1D7CE], italic: [0x1D434, 0x1D44E, 0, { h: 0x210E }], bolditalic: [0x1D468, 0x1D482],
+      script: [0x1D49C, 0x1D4B6, 0, { B: 0x212C, E: 0x2130, F: 0x2131, H: 0x210B, I: 0x2110, L: 0x2112, M: 0x2133, R: 0x211B, e: 0x212F, g: 0x210A, o: 0x2134 }],
+      boldscript: [0x1D4D0, 0x1D4EA], fraktur: [0x1D504, 0x1D51E, 0, { C: 0x212D, H: 0x210C, I: 0x2111, R: 0x211C, Z: 0x2128 }], boldfraktur: [0x1D56C, 0x1D586],
+      double: [0x1D538, 0x1D552, 0x1D7D8, { C: 0x2102, H: 0x210D, N: 0x2115, P: 0x2119, Q: 0x211A, R: 0x211D, Z: 0x2124 }],
+      sans: [0x1D5A0, 0x1D5BA, 0x1D7E2], sansbold: [0x1D5D4, 0x1D5EE, 0x1D7EC], sansitalic: [0x1D608, 0x1D622], sansbolditalic: [0x1D63C, 0x1D656],
+      mono: [0x1D670, 0x1D68A, 0x1D7F6], wide: [0xFF21, 0xFF41, 0xFF10], circled: [0x24B6, 0x24D0, 0], squared: [0x1F130, 0x1F130], negsquared: [0x1F170, 0x1F170]
+    };
+    var FL = [['', 'none'], ['bold', 'serif bold'], ['italic', 'serif italic'], ['bolditalic', 'serif bold italic'], ['script', 'script'], ['boldscript', 'bold script'], ['fraktur', 'fraktur'], ['boldfraktur', 'bold fraktur'], ['double', 'double-struck'], ['sans', 'sans'], ['sansbold', 'sans bold'], ['sansitalic', 'sans italic'], ['sansbolditalic', 'sans bold italic'], ['mono', 'monospace'], ['wide', 'fullwidth'], ['circled', 'circled'], ['squared', 'squared'], ['negsquared', 'negative squared'], ['small', 'small caps'], ['sup', 'superscript'], ['sub', 'subscript'], ['flip', 'upside down'], ['strike', 'strikethrough'], ['under', 'underline'], ['dunder', 'double underline'], ['slash', 'slashed']];
+    var AZ = 'abcdefghijklmnopqrstuvwxyz', SMALL = 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ', SUP = 'ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖqʳˢᵗᵘᵛʷˣʸᶻ', SUB = 'ₐbcdₑfgₕᵢⱼₖₗₘₙₒₚqᵣₛₜᵤᵥwₓyz', FLIP = 'ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz';
+    var COMB = { strike: '\u0336', under: '\u0332', dunder: '\u0333', slash: '\u0338' };
     function fancy(s, k) {
       if (!k) return s;
-      var m = FANCY[k];
-      return Array.from(s).map(function (ch) {
-        var c = ch.charCodeAt(0);
-        if (c >= 65 && c <= 90) return String.fromCodePoint(m[0] + c - 65);
-        if (c >= 97 && c <= 122) return String.fromCodePoint(m[1] + c - 97);
-        if (c >= 48 && c <= 57) return String.fromCodePoint(m[2] + c - 48);
-        return k === 'wide' && c === 32 ? '\u3000' : ch;
+      if (COMB[k]) return Array.from(s).map(function (c) { return c === ' ' || c === '\n' ? c : c + COMB[k]; }).join('');
+      var arr = Array.from(s);
+      if (k === 'flip') return arr.reverse().map(function (c) { var i = AZ.indexOf(c.toLowerCase()); return i > -1 ? FLIP[i] : c; }).join('');
+      return arr.map(function (c) {
+        var i = AZ.indexOf(c.toLowerCase()), d = '0123456789'.indexOf(c);
+        if (k === 'small') return i > -1 ? SMALL[i] : c;
+        if (k === 'sup') return i > -1 ? SUP[i] : d > -1 ? '⁰¹²³⁴⁵⁶⁷⁸⁹'[d] : c;
+        if (k === 'sub') return i > -1 ? SUB[i] : d > -1 ? '₀₁₂₃₄₅₆₇₈₉'[d] : c;
+        var m = MA[k], cc = c.charCodeAt(0);
+        if (m[3] && m[3][c]) return String.fromCodePoint(m[3][c]);
+        if (cc >= 65 && cc <= 90) return String.fromCodePoint(m[0] + cc - 65);
+        if (cc >= 97 && cc <= 122) return String.fromCodePoint(m[1] + cc - 97);
+        if (cc >= 48 && cc <= 57) { if (k === 'circled') return String.fromCodePoint(cc === 48 ? 0x24EA : 0x2460 + cc - 49); return m[2] ? String.fromCodePoint(m[2] + cc - 48) : c; }
+        return k === 'wide' && cc === 32 ? '\u3000' : c;
       }).join('');
     }
+    function opts(el, list) { $(el).innerHTML = list.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join(''); }
+    opts('fancy', FL);
+    opts('mda', [['h1', 'heading 1'], ['h2', 'heading 2'], ['h3', 'heading 3'], ['bold', 'bold'], ['italic', 'italic'], ['bolditalic', 'bold italic'], ['strike', 'strikethrough'], ['code', 'inline code'], ['underline', 'underline'], ['spoiler', 'spoiler'], ['quote', 'blockquote'], ['bullet', 'bullet list'], ['numbered', 'numbered list'], ['task', 'task list'], ['codeblock', 'code block'], ['alert', 'GitHub alert'], ['details', 'GitHub collapsible']]);
+    opts('mdd', [['github', 'GitHub'], ['reddit', 'Reddit'], ['discord', 'Discord'], ['slack', 'Slack'], ['whatsapp', 'WhatsApp'], ['telegram', 'Telegram']]);
+    opts('lact', [['sort', 'sort A→Z'], ['rsort', 'sort Z→A'], ['uniq', 'remove duplicates'], ['rev', 'reverse order'], ['num', 'number lines'], ['trim', 'trim spaces'], ['blank', 'remove blank lines'], ['up', 'UPPERCASE'], ['low', 'lowercase'], ['title', 'Title Case']]);
     function rep(c, n) { return n > 0 ? new Array(n + 1).join(c) : ''; }
     function box(t, w, ha, st, fixed) {
       var M = fresh([[cell(t)]]); M.hdr = false; M.maxw = w - 4; if (fixed) M.cw = [w - 4]; M.rows[0][0].ha = ha;
@@ -664,21 +760,61 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
         return p + x.t;
       }).join('\n');
     }
+    var MD = {
+      github: { b: '**', i: '*', s: '~~', c: '`', h: 1, q: 1, task: 1, alert: 1, det: 1 },
+      reddit: { b: '**', i: '*', s: '~~', c: '`', h: 1, q: 1, sp: ['>!', '!<'] },
+      discord: { b: '**', i: '*', s: '~~', c: '`', h: 1, q: 1, u: ['__', '__'], sp: ['||', '||'] },
+      slack: { b: '*', i: '_', s: '~', c: '`', q: 1 },
+      whatsapp: { b: '*', i: '_', s: '~', c: '`', q: 1 },
+      telegram: { b: '*', i: '_', s: '~', c: '`', q: 1, u: ['__', '__'], sp: ['||', '||'] }
+    };
+    function md(L, a, D) {
+      var ne = L.filter(function (l) { return l.trim(); }), t = L.join('\n'), n = 0, pre = { h1: '# ', h2: '## ', h3: '### ' };
+      function each(f) { return L.map(function (l) { return l.trim() ? f(l.trim()) : l; }).join('\n'); }
+      if (a === 'codeblock') return fence(t) + '\n' + t + '\n' + fence(t);
+      if (a === 'alert') return D.alert ? '> [!NOTE]\n' + L.map(function (l) { return '> ' + l; }).join('\n') : null;
+      if (a === 'details') return D.det ? '<details>\n<summary>' + (ne[0] || 'Details').trim() + '</summary>\n\n' + ne.slice(1).join('\n') + '\n\n</details>' : null;
+      if (pre[a]) return D.h ? each(function (l) { return pre[a] + l; }) : null;
+      if (a === 'quote') return D.q ? each(function (l) { return '> ' + l; }) : null;
+      if (a === 'bullet') return each(function (l) { return '- ' + l; });
+      if (a === 'numbered') return each(function (l) { return (++n) + '. ' + l; });
+      if (a === 'task') return D.task ? each(function (l) { return '- [ ] ' + l; }) : null;
+      var m = { bold: D.b && [D.b, D.b], italic: D.i && [D.i, D.i], bolditalic: D.b && D.i && [D.b + D.i, D.i + D.b], strike: D.s && [D.s, D.s], code: D.c && [D.c, D.c], underline: D.u, spoiler: D.sp }[a];
+      return m ? each(function (l) { return m[0] + l + m[1]; }) : null;
+    }
+    var LA = {
+      sort: function (l) { return l.slice().sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); }); },
+      uniq: function (l) { return l.filter(function (x, i) { return l.indexOf(x) === i; }); },
+      rev: function (l) { return l.slice().reverse(); },
+      num: function (l) { return l.map(function (x, i) { return (i + 1) + '. ' + x; }); },
+      trim: function (l) { return l.map(function (x) { return x.trim(); }); },
+      blank: function (l) { return l.filter(function (x) { return x.trim(); }); },
+      up: function (l) { return l.map(function (x) { return x.toUpperCase(); }); },
+      low: function (l) { return l.map(function (x) { return x.toLowerCase(); }); },
+      title: function (l) { return l.map(function (x) { return x.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }); }
+    };
+    LA.rsort = function (l) { return LA.sort(l).reverse(); };
     var HINT = {
+      asis: 'Leaves the text alone. Pair it with a fancy style.',
       align: 'Wraps to the line width, then aligns every line. Justify leaves the last line of each paragraph alone.',
-      box: 'Draws the text in a box using the style picked in the table tab.',
+      box: 'Draws the text in a box using the style and borders from the table tab.',
       banner: 'Centered uppercase banner in a double border.',
       heading: 'One underlined heading per line.',
       divider: 'A rule at the line width. The first line of text becomes its label.',
       list: 'One item per line, wrapped with a hanging indent.',
       tree: 'Indent children by two spaces or a tab per level.',
       kv: 'One "key: value" (or key=value) per line, aligned.',
-      columns: 'Splits the lines into side-by-side columns.'
+      columns: 'Splits the lines into side-by-side columns.',
+      markdown: 'Applies Markdown for the chosen platform, line by line. Telegram MarkdownV2 also needs special characters escaped.',
+      lines: 'Line utilities: sort, dedupe, number, reverse, case.'
     };
     function runText() {
-      var tool = $('tool').value, w = Math.max(10, +$('tw').value || 40), t = $('tin').value.replace(/\r/g, ''), al = $('talign').value, st = STY[S.style], f = $('fancy').value, res;
+      var tool = $('tool').value, w = Math.max(10, +$('tw').value || 40), t = $('tin').value.replace(/\r/g, ''), al = $('talign').value, st = sty(), f = $('fancy').value, res;
+      if (LIM()) w = Math.min(w, LIM());
       var L = t.split('\n'), ne = L.filter(function (l) { return l.trim(); }), hc = st.g[2].trim() || '-';
-      if (tool === 'align') res = wrap(t, w, 'wrap').map(function (l) { return align(l, w, al).replace(/\s+$/, ''); }).join('\n');
+      tnote = '';
+      if (tool === 'asis') res = t;
+      else if (tool === 'align') res = wrap(t, w, 'wrap').map(function (l) { return align(l, w, al).replace(/\s+$/, ''); }).join('\n');
       else if (tool === 'box') res = box(t, w, 'l', st, false);
       else if (tool === 'banner') res = box('\n' + t.trim().toUpperCase() + '\n', w, 'c', STY.double, true);
       else if (tool === 'heading') res = ne.map(function (l) { return l.trim() + '\n' + rep(hc, dw(l.trim())); }).join('\n\n');
@@ -692,7 +828,11 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
         var rows = ne.map(function (l) { var m = l.match(/^([^:=]*)[:=](.*)$/); return m ? [m[1].trim(), m[2].trim()] : [l.trim(), '']; }), kw = 0;
         rows.forEach(function (r) { kw = Math.max(kw, dw(r[0])); });
         res = rows.map(function (r) { return r[0] + sp(kw - dw(r[0])) + ' : ' + r[1]; }).join('\n');
-      } else {
+      } else if (tool === 'markdown') {
+        res = md(L, $('mda').value, MD[$('mdd').value]);
+        if (res === null) { res = t; tnote = 'That format is not supported on ' + $('mdd').value + '; text left unchanged.'; }
+      } else if (tool === 'lines') res = LA[$('lact').value](L).join('\n');
+      else {
         var cn = Math.max(2, +$('tcols').value || 2), per = Math.ceil(ne.length / cn), cs = [];
         for (var i = 0; i < cn; i++) cs.push(cell(ne.slice(i * per, (i + 1) * per).join('\n')));
         var M = fresh([cs]); M.hdr = false; M.pad = 0; M.maxw = Math.floor(w / cn) - 2;
@@ -706,16 +846,17 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
     }
 
     /* ---------------- form builder ---------------- */
-    var FT = { text: 'text field', long: 'long text', check: 'checkbox', choice: 'choice', drop: 'dropdown', date: 'date', rating: 'rating 1-5', section: 'section heading', note: 'note' };
-    var PH = { text: 'default value', long: 'default text', check: 'type anything to pre-check', choice: 'options, comma-separated', drop: 'options, comma-separated', date: 'date', rating: '1-5', section: '', note: '' };
+    var FT = { text: 'text field', long: 'long answer', check: 'checkbox', choice: 'choice', drop: 'dropdown', date: 'date', rating: 'rating 1-5', section: 'section heading', note: 'note' };
+    var PH = { text: 'default value', long: 'default text', check: 'type anything to pre-check', choice: 'options, comma-separated', drop: 'options, comma-separated', date: 'date', rating: '1-5' };
     var F = [
       { t: 'section', l: 'Contact', v: '' }, { t: 'text', l: 'Name', v: '', r: 1 }, { t: 'date', l: 'Date', v: '' },
-      { t: 'choice', l: 'Plan', v: 'Free, Pro, Team' }, { t: 'check', l: 'I agree to the terms', v: '' }, { t: 'long', l: 'Comments', v: '' }
+      { t: 'choice', l: 'Plan', v: 'Free, Pro, Team' }, { t: 'check', l: 'I agree to the terms', v: '' }, { t: 'long', l: 'Comments', v: '', n: 4, s: 2 }
     ];
+    var BL = 24, BLL = 32;
     function ctrl(f, fill) {
       var o = f.v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-      if (f.t === 'text') return [fill && f.v ? f.v : rep('_', 24)];
-      if (f.t === 'long') return fill && f.v ? f.v.split('\n') : [rep('_', 32), rep('_', 32), rep('_', 32)];
+      if (f.t === 'text') return [fill && f.v ? f.v : rep('_', BL)];
+      if (f.t === 'long') { var b = []; for (var i = 0; i < (f.n || 3); i++) b.push(rep('_', BLL)); return fill && f.v ? f.v.split('\n') : b; }
       if (f.t === 'check') return [fill && f.v ? '[x]' : '[ ]'];
       if (f.t === 'choice') return o.map(function (x) { return (fill && x[0] === '*' ? '(x) ' : '( ) ') + x.replace(/^\*/, ''); });
       if (f.t === 'drop') { var pk = o.filter(function (x) { return x[0] === '*'; })[0]; return [fill && pk ? '[ ' + pk.slice(1) + ' v ]' : '[ ' + o.map(function (x) { return x.replace(/^\*/, ''); }).join(' | ') + ' v ]']; }
@@ -723,20 +864,42 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
       if (f.t === 'rating') return [[1, 2, 3, 4, 5].map(function (n) { return fill && +f.v === n ? '[x]' : '[' + n + ']'; }).join(' ')];
       return [''];
     }
-    function runForm() {
-      if (!F.length) return '';
-      var lay = $('flay').value, fill = $('ffill').checked, w = Math.max(20, +$('fw').value || 48), st = STY[S.style], hc = st.g[2].trim() || '-', out = [], lw = 0;
-      function lab(f) { return f.l + (f.r && f.t !== 'section' && f.t !== 'note' ? ' *' : ''); }
-      var flat = function (f) { return f.t === 'section' || f.t === 'note' || f.t === 'check'; };
-      if (lay === 'table') {
-        var M = fresh(F.map(function (f) {
-          if (f.t === 'section' || f.t === 'note') { var c = [cell(f.t === 'section' ? f.l.toUpperCase() : f.l), cell()]; c[0].cs = 2; c[0].ha = f.t === 'section' ? 'c' : 'l'; return c; }
+    function lab(f) { return f.l + (f.r && f.t !== 'section' && f.t !== 'note' ? ' *' : ''); }
+    function isHead(f) { return f.t === 'section' || f.t === 'note'; }
+    /* table model of the form: 'table' = label | control, 'grid' = cn field columns */
+    function formM(kind, fill, w, cn) {
+      var rows = [], M, cur = [], col = 0, cwid = Math.max(8, Math.floor(w / cn) - 4);
+      BL = kind === 'table' ? 24 : Math.min(24, cwid); BLL = kind === 'table' ? 32 : Math.min(32, cwid);
+      if (kind === 'table') {
+        M = fresh(F.map(function (f) {
+          if (isHead(f)) { var c = [cell(f.t === 'section' ? f.l.toUpperCase() : f.l), cell()]; c[0].cs = 2; c[0].ha = f.t === 'section' ? 'c' : 'l'; return c; }
           return [cell(lab(f)), cell(ctrl(f, fill).join('\n'))];
         }));
-        M.hdr = false; M.maxw = w;
-        return layout(M, st, 0).join('\n');
+        M.maxw = w;
+      } else {
+        var flush = function () { if (cur.length) { while (col < cn) { cur.push(cell()); col++; } rows.push(cur); cur = []; col = 0; } };
+        F.forEach(function (f) {
+          var span = isHead(f) ? cn : Math.max(1, Math.min(cn, +f.s || 1)), c = cell();
+          if (col + span > cn) flush();
+          c.t = f.t === 'section' ? f.l.toUpperCase() : f.t === 'note' ? f.l : f.t === 'check' ? ctrl(f, fill)[0] + ' ' + lab(f) : lab(f) + '\n' + ctrl(f, fill).join('\n');
+          if (f.t === 'section') c.ha = 'c';
+          c.cs = span; cur.push(c); col++;
+          for (var k = 1; k < span; k++) { cur.push(cell()); col++; }
+          if (span === cn) flush();
+        });
+        flush();
+        M = fresh(rows); M.maxw = cwid;
       }
-      F.forEach(function (f) { if (!flat(f)) lw = Math.max(lw, dw(lab(f))); });
+      M.hdr = false;
+      return M;
+    }
+    function runForm() {
+      if (!F.length) return '';
+      var lay = $('flay').value, fill = $('ffill').checked, w = Math.max(20, +$('fw').value || 48), cn = Math.max(1, +$('fcols').value || 2), st = sty(), hc = st.g[2].trim() || '-', out = [], lw = 0;
+      if (LIM()) w = Math.min(w, LIM());
+      if (lay === 'table' || lay === 'grid') return layout(fitM(formM(lay, fill, w, cn), st), st, 0).join('\n');
+      BL = 24; BLL = 32;
+      F.forEach(function (f) { if (!isHead(f) && f.t !== 'check') lw = Math.max(lw, dw(lab(f))); });
       F.forEach(function (f) {
         if (f.t === 'section') { out.push('', f.l, rep(hc, dw(f.l))); return; }
         if (f.t === 'note') { wrap(f.l, w, 'wrap').forEach(function (x) { out.push(x.s); }); return; }
@@ -751,22 +914,30 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
     function ea(x) { return String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
     function buildForm() {
       $('flist').innerHTML = F.map(function (f, i) {
+        var h = isHead(f), lg = f.t === 'long';
         return '<div class="tx_f" data-i="' + i + '"><select data-k="t" aria-label="field type">' + Object.keys(FT).map(function (k) { return '<option value="' + k + '"' + (k === f.t ? ' selected' : '') + '>' + FT[k] + '</option>'; }).join('') + '</select>'
-          + '<input type="text" data-k="l" value="' + ea(f.l) + '" aria-label="label" placeholder="label">'
-          + (f.t === 'section' || f.t === 'note' ? '<span></span>' : '<input type="text" data-k="v" value="' + ea(f.v) + '" aria-label="value" placeholder="' + PH[f.t] + '">')
-          + (f.t === 'section' || f.t === 'note' ? '<span></span>' : '<label><input type="checkbox" data-k="r"' + (f.r ? ' checked' : '') + '> required</label>')
+          + (f.t === 'note' ? '<textarea data-k="l" rows="2" aria-label="note text">' + ea(f.l) + '</textarea>' : '<input type="text" data-k="l" value="' + ea(f.l) + '" aria-label="label" placeholder="label">')
+          + (h ? '' : lg ? '<textarea data-k="v" rows="3" aria-label="default text" placeholder="default text (optional)">' + ea(f.v) + '</textarea>' : '<input type="text" data-k="v" value="' + ea(f.v) + '" aria-label="value" placeholder="' + PH[f.t] + '">')
+          + (h ? '' : '<input type="number" data-k="s" min="1" max="6" value="' + (f.s || 1) + '" title="column span" aria-label="column span">')
+          + (lg ? '<input type="number" data-k="n" min="1" max="20" value="' + (f.n || 3) + '" title="blank lines" aria-label="blank lines">' : '')
+          + (h ? '' : '<label><input type="checkbox" data-k="r"' + (f.r ? ' checked' : '') + '> required</label>')
           + '<span class="tx_seg"><button type="button" data-m="up" aria-label="Move up">↑</button><button type="button" data-m="dn" aria-label="Move down">↓</button><button type="button" data-m="rm" aria-label="Remove field">×</button></span></div>';
       }).join('');
       show();
     }
     $('ftype').innerHTML = Object.keys(FT).map(function (k) { return '<option value="' + k + '">' + FT[k] + '</option>'; }).join('');
     $('fadd').onclick = function () { var t = $('ftype').value; F.push({ t: t, l: t === 'section' ? 'Section' : t === 'note' ? 'Note' : 'Field', v: '' }); buildForm(); };
+    $('fsend').onclick = function () {
+      var M = formM($('flay').value === 'grid' ? 'grid' : 'table', $('ffill').checked, Math.max(20, +$('fw').value || 48), Math.max(1, +$('fcols').value || 2));
+      load(M, 'Form loaded into the table editor.'); $('tab-grid').click();
+    };
     function fedit(e) {
       var el = e.target, row = el.closest('.tx_f'), k = el.getAttribute('data-k'); if (!row || !k) return;
-      var f = F[+row.getAttribute('data-i')]; f[k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value;
+      var f = F[+row.getAttribute('data-i')]; f[k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.type === 'number' ? (+el.value || 1) : el.value;
       if (k === 't') buildForm(); else show();
     }
-    $('flist').addEventListener('input', fedit); $('flist').addEventListener('change', function (e) { if (e.target.getAttribute('data-k') === 't') fedit(e); });
+    $('flist').addEventListener('input', fedit);
+    $('flist').addEventListener('change', function (e) { if (e.target.getAttribute('data-k') === 't') fedit(e); });
     $('flist').addEventListener('click', function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return;
       var i = +b.closest('.tx_f').getAttribute('data-i'), m = b.getAttribute('data-m');
@@ -774,20 +945,62 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
       else { var j = m === 'up' ? i - 1 : i + 1; if (j < 0 || j >= F.length) return; var t = F[i]; F[i] = F[j]; F[j] = t; }
       buildForm();
     });
-    ['tool', 'tw', 'talign', 'tbul', 'tcols', 'tin', 'fancy'].forEach(function (id) { $(id).addEventListener('input', function () { sync(); show(); }); });
-    ['flay', 'fw', 'ffill'].forEach(function (id) { $(id).addEventListener('input', show); });
+    ['tool', 'tw', 'talign', 'tbul', 'tcols', 'tin', 'fancy', 'mda', 'mdd', 'lact'].forEach(function (id) { $(id).addEventListener('input', function () { sync(); show(); }); });
+    ['flay', 'fw', 'fcols', 'ffill', 'lim'].forEach(function (id) { $(id).addEventListener('input', show); });
+
+    /* ---------------- table operations ---------------- */
+    function say(m) { $('status').textContent = m; }
+    function mv(ax, d) {
+      if (hasMerge()) { say('Unmerge all cells before moving rows or columns.'); return; }
+      var rc = rect(), i = ax ? rc.c1 : rc.r1, j = i + d, n = ax ? S.rows[0].length : S.rows.length;
+      if (j < 0 || j >= n) return; snap();
+      if (ax) { S.rows.forEach(function (row) { var t = row[i]; row[i] = row[j]; row[j] = t; }); var w = S.cw[i] || 0; S.cw[i] = S.cw[j] || 0; S.cw[j] = w; sel = { r1: rc.r1, c1: j, r2: rc.r1, c2: j }; }
+      else { var t = S.rows[i]; S.rows[i] = S.rows[j]; S.rows[j] = t; sel = { r1: j, c1: rc.c1, r2: j, c2: rc.c1 }; }
+      build();
+    }
+    function dup(ax) {
+      var rc = rect(), k = ax ? rc.c2 : rc.r2; snap(); insert(ax, k + 1);
+      if (ax) S.rows.forEach(function (row) { var s = row[k], d = row[k + 1]; d.t = s.t; d.ha = s.ha; d.va = s.va; });
+      else S.rows[k].forEach(function (s, c) { var d = S.rows[k + 1][c]; d.t = s.t; d.ha = s.ha; d.va = s.va; });
+      build();
+    }
+    function transpose() {
+      snap(); var R = S.rows.length, C = S.rows[0].length, n = [];
+      for (var c = 0; c < C; c++) { n[c] = []; for (var r = 0; r < R; r++) { var x = S.rows[r][c], y = cell(x.t); y.ha = x.ha; y.va = x.va; y.rs = x.cs; y.cs = x.rs; n[c][r] = y; } }
+      S.rows = n; S.cw = []; sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; build();
+    }
+    function sortBy(dir) {
+      if (hasMerge()) { say('Unmerge all cells before sorting.'); return; }
+      snap(); var c = rect().c1, h = S.hdr ? 1 : 0, body = S.rows.slice(h);
+      body.sort(function (a, b) { var x = a[c].t, y = b[c].t, nx = parseFloat(x), ny = parseFloat(y); return dir * ((!isNaN(nx) && !isNaN(ny)) ? nx - ny : x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' })); });
+      S.rows = S.rows.slice(0, h).concat(body); build();
+    }
+    function mapSel(fn) {
+      var rc = rect(), o = owner(), C = S.rows[0].length; snap();
+      for (var r = rc.r1; r <= rc.r2; r++) for (var c = rc.c1; c <= rc.c2; c++) if (o[r][c] === r * C + c) S.rows[r][c].t = fn(S.rows[r][c].t);
+      build();
+    }
+    var OPS = {
+      mvUp: function () { mv(0, -1); }, mvDn: function () { mv(0, 1); }, mvL: function () { mv(1, -1); }, mvR: function () { mv(1, 1); },
+      dupR: function () { dup(0); }, dupC: function () { dup(1); }, transpose: transpose,
+      sortA: function () { sortBy(1); }, sortD: function () { sortBy(-1); },
+      trim: function () { mapSel(function (t) { return t.split('\n').map(function (l) { return l.trim(); }).join('\n').trim(); }); },
+      upper: function () { mapSel(function (t) { return t.toUpperCase(); }); }, lower: function () { mapSel(function (t) { return t.toLowerCase(); }); },
+      clear: function () { mapSel(function () { return ''; }); }
+    };
+    $('more').onchange = function () { var k = this.value; this.value = ''; if (OPS[k]) OPS[k](); };
+    $('bd').onchange = function () { snap(); S.bd = this.value; build(); };
 
     /* ---------------- wiring ---------------- */
     [].forEach.call(document.querySelectorAll('[data-a]'), function (b) { b.onclick = function () { ACT[b.getAttribute('data-a')](); }; });
     [].forEach.call(document.querySelectorAll('[data-h]'), function (b) { b.onclick = function () { setAlign('ha', b.getAttribute('data-h')); }; });
     [].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { setAlign('va', b.getAttribute('data-v')); }; });
-    $('addf').onchange = function () { if (this.value) { addForm(this.value); this.value = ''; } };
     $('hdr').onchange = function () { snap(); S.hdr = this.checked; build(); };
     $('pad').onchange = function () { snap(); S.pad = +this.value; build(); };
     $('maxw').onchange = function () { snap(); S.maxw = Math.max(0, +this.value || 0); build(); };
     $('ovf').onchange = function () { snap(); S.ovf = this.value; build(); };
     $('cw').onchange = function () { var rc = rect(); snap(); for (var c = rc.c1; c <= rc.c2; c++) S.cw[c] = Math.max(0, +this.value || 0); build(); };
-    ['target', 'ghm', 'ansi'].forEach(function (id) { $(id).onchange = show; });
+    ['target', 'ghm', 'ansi', 'cm'].forEach(function (id) { $(id).onchange = show; });
     var tabsEls = [].slice.call(document.querySelectorAll('.tx_tab'));
     tabsEls.forEach(function (t) {
       t.onclick = function () {
@@ -802,7 +1015,7 @@ Paste or type anything here, pick a tool, and copy the result.</textarea>
       else { var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); }
     };
     $('download').onclick = function () {
-      var t = $('target').value, o = $('out')._v, ext = t === 'bash' ? 'sh' : (t === 'gh' || t === 'reddit') ? 'md' : 'txt';
+      var t = $('target').value, o = $('out')._v, ext = { bash: 'sh', gh: 'md', reddit: 'md', html: 'html', htmlpre: 'html', latex: 'tex', csv: 'csv', tsv: 'tsv', json: 'json', rst: 'rst' }[t] || 'txt';
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([o.text + '\n'], { type: 'text/plain' }));
       a.download = 'text-mk.' + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     };
