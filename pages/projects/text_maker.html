@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0a0c">
+  <title>text.mk — plain-text formatter</title>
+  <link rel="icon" href="/assets/media/logo.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/my_css.css">
+  <script src="/assets/layout/theme.js" defer></script>
+  <style>
+    .toolbar{flex:0 0 auto;display:flex;align-items:baseline;gap:10px;padding:12px 18px;border-bottom:2px solid var(--line);background:var(--panel)}
+    .toolbar h1{font-family:var(--display);font-size:15px;color:#fff;letter-spacing:1px}
+    .toolbar h1 .dot{color:var(--blood)}
+    .toolbar .tbsub{color:var(--dim);font-size:11px}
+    .toolbar a{margin-left:auto;color:var(--blood);text-decoration:none;font-size:12px}
+    .toolbar a:hover{color:#fff}
+    .tx_main{padding-bottom:80px}
+    .tx_intro{max-width:72ch;margin:16px 0 24px}
+    .tx_tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:2px solid var(--line);margin-bottom:24px}
+    .tx_tab{font:inherit;text-transform:uppercase;letter-spacing:1px;color:var(--dim);background:var(--panel);border:2px solid var(--line);border-bottom:0;padding:10px 14px;cursor:pointer}
+    .tx_tab:hover,.tx_tab.active{color:var(--blood);border-color:var(--blood)}
+    .tx_panel{background:var(--panel);border:2px solid var(--line);box-shadow:var(--shadow);padding:24px;margin-bottom:24px}
+    .tx_panel>h2{margin-bottom:12px}
+    .tx_row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+    .tx_row label{color:var(--dim);font-size:.85rem}
+    .tx_row .btn{padding:6px 12px;font-size:.8rem;box-shadow:3px 3px 0 #000}
+    .tx_panel select,.tx_panel input[type=number],.tx_panel textarea{background:var(--bg);border:2px solid var(--line);color:var(--txt);font:inherit;padding:8px}
+    .tx_panel input[type=number]{width:5.5em}
+    .tx_panel textarea{width:100%;resize:vertical;min-height:84px}
+    .tx_bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+    .tx_seg{display:inline-flex;border:2px solid var(--line);background:var(--panel)}
+    .tx_seg button{font:inherit;font-size:.85rem;background:transparent;color:var(--txt);border:0;border-right:1px solid var(--line);padding:6px 10px;min-width:2.4em;cursor:pointer}
+    .tx_seg button:last-child{border-right:0}
+    .tx_seg button:hover{background:var(--blood);color:var(--blood-text,#000)}
+    .tx_seg.pri{border-color:var(--blood)}
+    .tx_bar select{padding:6px 8px}
+    .tx_opt{margin:10px 0}
+    .tx_opt summary{cursor:pointer;color:var(--dim);font-size:.85rem;letter-spacing:1px;text-transform:uppercase}
+    .tx_opt[open] summary{color:var(--blood)}
+    .tx_seg button:focus-visible{outline:2px solid var(--blood);outline-offset:-2px}
+    .tx_panel input[type=text]{background:var(--bg);border:2px solid var(--line);color:var(--txt);font:inherit;padding:8px;min-width:0;width:100%}
+    .tx_f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);background:var(--bg);margin:6px 0}
+    .tx_f label{font-size:.8rem;color:var(--dim);white-space:nowrap}
+    .tx_f input[type=text]{flex:1 1 140px;width:auto}
+    .tx_f textarea{flex:2 1 220px;width:auto;min-height:56px}
+    .tx_f input[type=number]{width:4.5em}
+    .tx_grid{overflow-x:auto;margin:14px 0;border:1px solid var(--line);background:var(--bg)}
+    .tx_grid table{border-collapse:collapse}
+    .tx_grid td{border:1px solid var(--line);padding:0;vertical-align:top}
+    .tx_grid td.sel{outline:2px solid var(--blood);outline-offset:-2px;background:var(--panel2)}
+    .tx_grid td.mg{background:var(--panel)}
+    .tx_grid textarea{display:block;min-width:9ch;width:100%;min-height:2.2em;border:0;background:transparent;color:var(--txt);font:inherit;padding:6px 8px;resize:none;box-sizing:border-box}
+    .tx_sty{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0}
+    .tx_sty button{font:inherit;background:var(--bg);color:var(--txt);border:2px solid var(--line);padding:8px;text-align:left;cursor:pointer}
+    .tx_sty button.on,.tx_sty button:hover{border-color:var(--blood)}
+    .tx_sty b{display:block;color:var(--dim);font-size:.7rem;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
+    .tx_sty pre,.tx_out pre{font-family:var(--mono);line-height:1.2;white-space:pre;overflow-x:auto}
+    .tx_sty pre{font-size:.62rem}
+    .tx_out pre{background:var(--bg);border:1px solid var(--line);padding:14px;min-height:80px;font-size:.85rem;color:var(--txt)}
+    .tx_note{border-left:3px solid var(--blood);background:var(--bg);padding:10px 14px;color:var(--dim);font-size:.85rem;margin:10px 0}
+    .tx_status{min-height:1.5em;color:var(--dim)}
+    .tx_panel :focus-visible,.tx_tab:focus-visible,.tx_sty button:focus-visible{outline:2px solid var(--blood);outline-offset:2px}
+    @media(max-width:600px){.toolbar{flex-wrap:wrap}.toolbar .tbsub{flex:1 1 220px}.tx_panel{padding:16px}}
+  </style>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/service-worker.js').catch(function (error) {
+          console.error('[pwa] service worker registration failed:', error);
+        });
+      });
+    }
+  </script>
+</head>
+<body data-page="projects">
+  <header class="toolbar">
+    <h1>text<span class="dot">.</span>mk</h1>
+    <span class="tbsub">// plain-text formatter</span>
+    <a href="/pages/projects/index.html">← projects</a>
+  </header>
+  <main class="wrap tx_main">
+    <p class="lead tx_intro">Format text, tables and forms as plain text that keeps its alignment where rich pasting breaks. Everything stays in your browser.</p>
+
+    <div class="tx_tabs" role="tablist" aria-label="Formatter modes">
+      <button class="tx_tab active" type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true">text tools</button>
+      <button class="tx_tab" type="button" role="tab" id="tab-grid" aria-controls="panel-grid" aria-selected="false" tabindex="-1">table</button>
+      <button class="tx_tab" type="button" role="tab" id="tab-form" aria-controls="panel-form" aria-selected="false" tabindex="-1">form builder</button>
+    </div>
+
+    <section class="tx_panel" id="panel-grid" role="tabpanel" aria-labelledby="tab-grid" hidden>
+      <h2 class="display h_md">grid editor</h2>
+      <div class="tx_row">
+        <label for="paste">paste from Sheets / CSV / TSV</label>
+        <textarea id="paste" rows="2" spellcheck="false" placeholder="Paste here (Google Sheets keeps merged cells)"></textarea>
+        <input id="file" type="file" accept=".csv,.tsv,.txt,text/*">
+        <button class="btn ghost" id="sample" type="button">sample</button>
+      </div>
+      <div class="tx_bar" id="bar" role="toolbar" aria-label="Grid editing">
+        <div class="tx_seg" role="group" aria-label="History">
+          <button data-a="undo" type="button" title="Undo" aria-label="Undo">↶</button>
+          <button data-a="redo" type="button" title="Redo" aria-label="Redo">↷</button>
+        </div>
+        <div class="tx_seg" role="group" aria-label="Rows and columns">
+          <button data-a="addRow" type="button" title="Add row below">+ row</button>
+          <button data-a="addCol" type="button" title="Add column right">+ col</button>
+          <button data-a="delRow" type="button" title="Delete selected rows">− row</button>
+          <button data-a="delCol" type="button" title="Delete selected columns">− col</button>
+        </div>
+        <div class="tx_seg pri" role="group" aria-label="Merge">
+          <button data-a="merge" type="button" title="Merge selection (shift-click to select a range)">merge</button>
+          <button data-a="unmerge" type="button" title="Unmerge selection">unmerge</button>
+          <button data-a="splitH" type="button" title="Split the first selected cell into left and right halves">split ↔</button>
+          <button data-a="splitV" type="button" title="Split the first selected cell into top and bottom halves">split ↕</button>
+        </div>
+        <div class="tx_seg" role="group" aria-label="Horizontal alignment">
+          <button data-h="l" type="button" title="Align left" aria-label="Align left">⇤</button>
+          <button data-h="c" type="button" title="Align center" aria-label="Align center">↔</button>
+          <button data-h="r" type="button" title="Align right" aria-label="Align right">⇥</button>
+          <button data-h="j" type="button" title="Justify" aria-label="Justify">☰</button>
+        </div>
+        <div class="tx_seg" role="group" aria-label="Vertical alignment">
+          <button data-v="t" type="button" title="Align top" aria-label="Align top">⤒</button>
+          <button data-v="m" type="button" title="Align middle" aria-label="Align middle">↕</button>
+          <button data-v="b" type="button" title="Align bottom" aria-label="Align bottom">⤓</button>
+        </div>
+        <select id="more" aria-label="More table operations">
+          <option value="">more…</option>
+          <option value="mvUp">move row up</option><option value="mvDn">move row down</option>
+          <option value="mvL">move column left</option><option value="mvR">move column right</option>
+          <option value="dupR">duplicate row</option><option value="dupC">duplicate column</option>
+          <option value="transpose">transpose</option>
+          <option value="sortA">sort by column A→Z</option><option value="sortD">sort by column Z→A</option>
+          <option value="trim">trim cells</option><option value="upper">UPPERCASE cells</option><option value="lower">lowercase cells</option><option value="clear">clear cells</option>
+        </select>
+      </div>
+      <details class="tx_opt">
+        <summary>table options</summary>
+        <div class="tx_row">
+          <label for="hdr"><input id="hdr" type="checkbox" checked> header row</label>
+          <label for="pad">padding</label>
+          <select id="pad"><option>0</option><option selected>1</option><option>2</option></select>
+          <label for="cw">column width</label><input id="cw" type="number" min="0" max="200" value="0" title="0 = auto">
+          <label for="maxw">max width</label><input id="maxw" type="number" min="0" max="200" value="40" title="0 = no limit">
+          <label for="ovf">overflow</label>
+          <select id="ovf"><option value="wrap">wrap</option><option value="cut">truncate</option></select>
+          <label for="bd">borders</label>
+          <select id="bd"><option value="">style default</option><option value="all">all lines</option><option value="cols">columns only</option><option value="rows">rows only</option><option value="outer">outer only</option><option value="hdr">header line only</option><option value="none">none</option></select>
+        </div>
+      </details>
+      <div class="tx_grid" id="grid"></div>
+      <h3 class="display" style="font-size:1.1rem">table styles</h3>
+      <div class="tx_sty" id="styles"></div>
+    </section>
+
+    <section class="tx_panel" id="panel-text" role="tabpanel" aria-labelledby="tab-text">
+      <h2 class="display h_md">text tools</h2>
+      <div class="tx_row">
+        <label for="tool">tool</label>
+        <select id="tool">
+          <option value="asis">as is</option>
+          <option value="align" selected>align / justify</option>
+          <option value="box">box</option>
+          <option value="banner">banner</option>
+          <option value="heading">heading</option>
+          <option value="divider">divider</option>
+          <option value="list">list</option>
+          <option value="tree">tree</option>
+          <option value="kv">key-value block</option>
+          <option value="columns">columns</option>
+          <option value="markdown">markdown</option>
+          <option value="lines">line utilities</option>
+        </select>
+        <label for="tw">line width</label><input id="tw" type="number" min="10" max="200" value="40">
+        <span data-for="align"><label for="talign">align</label> <select id="talign"><option value="l">left</option><option value="r">right</option><option value="c" selected>center</option><option value="j">justify</option></select></span>
+        <span data-for="list"><label for="tbul">bullet</label> <select id="tbul"><option value="dot">•</option><option value="dash">-</option><option value="num">1.</option></select></span>
+        <span data-for="columns"><label for="tcols">columns</label> <input id="tcols" type="number" min="2" max="6" value="2"></span>
+        <span data-for="markdown"><label for="mda">format</label> <select id="mda"></select> <label for="mdd">for</label> <select id="mdd"></select></span>
+        <span data-for="lines"><label for="lact">action</label> <select id="lact"></select></span>
+        <label for="fancy">fancy</label><select id="fancy"></select>
+      </div>
+      <label for="tin" class="muted">text</label>
+      <textarea id="tin" rows="7" spellcheck="false">Plain text formatter
+Paste or type anything here, pick a tool, and copy the result.</textarea>
+      <p class="tx_note" id="thint"></p>
+      <p class="tx_note">Fancy Unicode styles can break column alignment, search, and screen readers. Use them for decoration only.</p>
+    </section>
+
+    <section class="tx_panel" id="panel-form" role="tabpanel" aria-labelledby="tab-form" hidden>
+      <h2 class="display h_md">form builder</h2>
+      <div class="tx_row">
+        <label for="ftype">field</label><select id="ftype"></select>
+        <button class="btn" id="fadd" type="button">add field</button>
+        <label for="flay">layout</label>
+        <select id="flay"><option value="stack">stacked</option><option value="kv">aligned labels</option><option value="grid">multi-column</option><option value="table">label | control table</option><option value="box">boxed</option></select>
+        <label for="fcols">columns</label><input id="fcols" type="number" min="1" max="6" value="2" title="used by the multi-column layout">
+        <label for="fw">width</label><input id="fw" type="number" min="20" max="200" value="48">
+        <label for="ffill"><input id="ffill" type="checkbox"> fill mode</label>
+        <button class="btn ghost" id="fsend" type="button">edit as table</button>
+      </div>
+      <div id="flist"></div>
+      <p class="tx_note">Blank mode prints fill-in blanks; fill mode prints your values (start a choice or dropdown option with * to mark it picked). In the multi-column layout each field can span several columns. "Edit as table" sends the form to the table editor, where you can add rows and columns and merge cells freely.</p>
+    </section>
+
+    <section class="tx_panel tx_out">
+      <h2 class="display h_md">output</h2>
+      <div class="tx_row">
+        <label for="target">output</label>
+        <select id="target">
+          <optgroup label="text">
+            <option value="plain">plain text</option><option value="chat">chat app (code block)</option><option value="bash">Bash terminal</option><option value="comment">code comment</option>
+          </optgroup>
+          <optgroup label="markdown">
+            <option value="gh">GitHub Markdown</option><option value="reddit">Reddit Markdown</option>
+          </optgroup>
+          <optgroup label="markup">
+            <option value="html">HTML (table or pre)</option><option value="htmlpre">HTML &lt;pre&gt;</option><option value="latex">LaTeX</option><option value="bbcode">BBCode</option><option value="rst">reStructuredText</option>
+          </optgroup>
+          <optgroup label="data (table tab)">
+            <option value="csv">CSV</option><option value="tsv">TSV</option><option value="json">JSON</option>
+          </optgroup>
+        </select>
+        <span data-tg="gh"><label for="ghm">merges</label> <select id="ghm"><option value="box">box in code block</option><option value="html">HTML table</option></select></span>
+        <span data-tg="bash"><label for="ansi">ANSI color</label> <select id="ansi"><option value="">off</option><option value="31">red</option><option value="32">green</option><option value="33">yellow</option><option value="34">blue</option><option value="35">magenta</option><option value="36">cyan</option></select></span>
+        <span data-tg="comment"><label for="cm">comment</label> <select id="cm"><option value="sl">// line</option><option value="hash"># line</option><option value="dash">-- line</option><option value="semi">;; line</option><option value="rem">REM</option><option value="c">/* block */</option><option value="html">&lt;!-- html --&gt;</option><option value="py">""" python """</option></select></span>
+        <label for="lim" title="Some apps cap characters per line; 0 = no limit">max chars/line</label><input id="lim" type="number" min="0" max="500" value="0">
+        <button class="btn" id="copy" type="button">copy</button>
+        <button class="btn ghost" id="download" type="button">download</button>
+      </div>
+      <p id="note" class="tx_note" hidden></p>
+      <p id="lw" class="tx_note" hidden></p>
+      <p id="ww" class="tx_note" hidden>This text has emoji or CJK characters. Their rendered width depends on the font, so borders can drift; see width tuning above.</p>
+      <details class="tx_opt">
+        <summary>width tuning (emoji / CJK)</summary>
+        <div class="tx_row">
+          <label for="we">emoji width</label><select id="we"><option value="2">2 cells</option><option value="1">1 cell</option></select>
+          <label for="wc">CJK width</label><select id="wc"><option value="2">2 cells</option><option value="1">1 cell</option></select>
+          <button class="btn ghost" id="wdet" type="button">detect from this browser</button>
+        </div>
+        <p class="tx_note">Terminals draw emoji and CJK 2 cells wide, so that is the default. Many fonts draw them differently, and plain text cannot force a glyph width. If borders drift where you paste, set these to match that font, or use a monospace font with CJK and emoji support.</p>
+      </details>
+      <pre id="out" aria-live="polite"></pre>
+      <p id="status" class="tx_status" role="status" aria-live="polite"></p>
+      <p class="tx_note">Alignment uses display width (emoji, CJK, combining marks, tabs), but final results still depend on the font that shows the text. Proportional fonts and some emoji glyphs can drift.</p>
+    </section>
+  </main>
+  <script>
+  (function () {
+    'use strict';
+    var $ = function (id) { return document.getElementById(id); };
+
+    /* ---------------- display width ---------------- */
+    var seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+    var WIDE = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}\u{20000}-\u{3FFFD}]/u;
+    var WE = 2, WC = 2; /* cell width of emoji / CJK; tunable because fonts disagree */
+    function gs(s) { return seg ? Array.from(seg.segment(s), function (x) { return x.segment; }) : Array.from(s); }
+    function gw(g) {
+      if (/^[\u0000-\u001f\u007f-\u009f]/.test(g) || /^\p{M}+$/u.test(g)) return 0;
+      if (/\p{Extended_Pictographic}/u.test(g)) return /[\uFE0F\u200D]|\p{Emoji_Presentation}/u.test(g) ? WE : 1;
+      if (/^[\u{1F1E6}-\u{1F1FF}]{2}/u.test(g) || /\u20E3/.test(g)) return WE;
+      return WIDE.test(g) ? WC : 1;
+    }
+    function dw(s) { var n = 0; gs(s).forEach(function (g) { n += gw(g); }); return n; }
+    function tabs(s) {
+      return s.replace(/\r/g, '').split('\n').map(function (l) {
+        var o = '', n = 0;
+        gs(l).forEach(function (g) { if (g === '\t') { var k = 4 - n % 4; o += new Array(k + 1).join(' '); n += k; } else { o += g; n += gw(g); } });
+        return o;
+      }).join('\n');
+    }
+    function sp(n) { return n > 0 ? new Array(n + 1).join(' ') : ''; }
+    function cut(p, w) {
+      if (dw(p) <= w) return p;
+      var o = '', n = 0;
+      gs(p).some(function (g) { if (n + gw(g) > w - 1) return true; o += g; n += gw(g); });
+      return o + '…';
+    }
+    /* wrap → [{s, l}] where l marks the last line of a paragraph (justify skips it) */
+    function wrap(t, w, mode) {
+      var out = [];
+      tabs(t).split('\n').forEach(function (p) {
+        if (!(w > 0)) { out.push({ s: p, l: 1 }); return; }
+        if (mode === 'cut') { out.push({ s: cut(p, w), l: 1 }); return; }
+        if (dw(p) <= w) { out.push({ s: p, l: 1 }); return; }
+        var line = '', lw = 0, rows = [];
+        p.split(' ').forEach(function (word) {
+          var ww = dw(word);
+          if (ww > w) {
+            if (line) { rows.push(line); line = ''; lw = 0; }
+            gs(word).forEach(function (g) { if (lw + gw(g) > w) { rows.push(line); line = ''; lw = 0; } line += g; lw += gw(g); });
+          } else if (!line && !lw) { line = word; lw = ww; }
+          else if (lw + 1 + ww <= w) { line += ' ' + word; lw += 1 + ww; }
+          else { rows.push(line); line = word; lw = ww; }
+        });
+        rows.push(line);
+        rows.forEach(function (s, i) { out.push({ s: s, l: i === rows.length - 1 }); });
+      });
+      return out;
+    }
+    function just(s, w) {
+      var ws = s.split(' ').filter(Boolean);
+      if (ws.length < 2) return s;
+      var gaps = ws.length - 1, extra = w - dw(ws.join('')), o = ws[0];
+      for (var i = 1; i < ws.length; i++) { var k = Math.floor(extra / gaps) + (i <= extra % gaps ? 1 : 0); o += sp(k) + ws[i]; }
+      return o;
+    }
+    function align(l, w, a) {
+      var gap = Math.max(0, w - dw(l.s));
+      if (a === 'r') return sp(gap) + l.s;
+      if (a === 'c') return sp(Math.floor(gap / 2)) + l.s + sp(gap - Math.floor(gap / 2));
+      if (a === 'j' && !l.l) return just(l.s, w);
+      return l.s + sp(gap);
+    }
+
+    /* ---------------- styles ---------------- */
+    function mk(h, v, tl, tr, bl, br, l, r, t, b, x) { return [' ', v, h, bl, v, v, tl, l, h, br, h, b, tr, r, t, x]; }
+    var STY = {
+      ascii:   { n: 'ascii', g: mk('-', '|', '+', '+', '+', '+', '+', '+', '+', '+', '+'), hh: '=', outer: 1, vin: 1, hin: 1, hl: 1, gap: 0 },
+      single:  { n: 'single', g: mk('─', '│', '┌', '┐', '└', '┘', '├', '┤', '┬', '┴', '┼'), outer: 1, vin: 1, hin: 1, hl: 1, gap: 0 },
+      double:  { n: 'double', g: mk('═', '║', '╔', '╗', '╚', '╝', '╠', '╣', '╦', '╩', '╬'), outer: 1, vin: 1, hin: 1, hl: 1, gap: 0 },
+      rounded: { n: 'rounded', g: mk('─', '│', '╭', '╮', '╰', '╯', '├', '┤', '┬', '┴', '┼'), outer: 1, vin: 1, hin: 1, hl: 1, gap: 0 },
+      heavy:   { n: 'heavy', g: mk('━', '┃', '┏', '┓', '┗', '┛', '┣', '┫', '┳', '┻', '╋'), outer: 1, vin: 1, hin: 1, hl: 1, gap: 0 },
+      borderless: { n: 'borderless', g: mk(' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '), outer: 0, vin: 0, hin: 0, hl: 0, gap: 2 },
+      compact: { n: 'compact', g: mk('-', '|', '+', '+', '+', '+', '+', '+', '+', '+', '+'), outer: 0, vin: 1, hin: 0, hl: 1, gap: 0, pad: 0 }
+    };
+
+    /* ---------------- model ---------------- */
+    var S, undo = [], redo = [], sel = { r1: 0, c1: 0, r2: 0, c2: 0 };
+    function cell(t) { return { t: t || '', ha: '', va: '', rs: 1, cs: 1 }; }
+    function fresh(rows) {
+      return { rows: rows, hdr: true, style: 'single', bd: '', pad: 1, maxw: 40, ovf: 'wrap', cw: [] };
+    }
+    function blank() { var r = []; for (var i = 0; i < 3; i++) { r.push([cell(), cell(), cell()]); } return fresh(r); }
+    function snap() { undo.push(JSON.stringify(S)); if (undo.length > 100) undo.shift(); redo = []; }
+    function restore(js) { S = JSON.parse(js); sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; build(); }
+    function owner() {
+      var R = S.rows.length, C = S.rows[0].length, o = [];
+      for (var r = 0; r < R; r++) { o[r] = []; for (var c = 0; c < C; c++) o[r][c] = r * C + c; }
+      for (r = 0; r < R; r++) for (c = 0; c < C; c++) {
+        var x = S.rows[r][c];
+        if (x.rs > 1 || x.cs > 1) for (var i = r; i < Math.min(R, r + x.rs); i++) for (var j = c; j < Math.min(C, c + x.cs); j++) o[i][j] = r * C + c;
+      }
+      return o;
+    }
+    function hasMerge() { return S.rows.some(function (row) { return row.some(function (x) { return x.rs > 1 || x.cs > 1; }); }); }
+    function rect() {
+      var r1 = Math.min(sel.r1, sel.r2), r2 = Math.max(sel.r1, sel.r2), c1 = Math.min(sel.c1, sel.c2), c2 = Math.max(sel.c1, sel.c2), ch = true;
+      while (ch) {
+        ch = false;
+        for (var r = 0; r < S.rows.length; r++) for (var c = 0; c < S.rows[0].length; c++) {
+          var x = S.rows[r][c];
+          if ((x.rs > 1 || x.cs > 1) && r <= r2 && r + x.rs - 1 >= r1 && c <= c2 && c + x.cs - 1 >= c1) {
+            var a = Math.min(r1, r), b = Math.max(r2, r + x.rs - 1), d = Math.min(c1, c), e = Math.max(c2, c + x.cs - 1);
+            if (a !== r1 || b !== r2 || d !== c1 || e !== c2) { r1 = a; r2 = b; c1 = d; c2 = e; ch = true; }
+          }
+        }
+      }
+      return { r1: r1, r2: r2, c1: c1, c2: c2 };
+    }
+
+    /* ---------------- layout + draw ---------------- */
+    function layout(M, st, tagged) {
+      var R = M.rows.length, C = M.rows[0].length, o, own = (function () { var s = S; S = M; var q = owner(); S = s; return q; })();
+      o = own;
+      var pad = st.pad !== undefined ? st.pad : M.pad, vw = [], hw = [], i, j, x;
+      for (j = 0; j <= C; j++) vw[j] = (j === 0 || j === C) ? (st.outer ? 1 : 0) : (st.vin ? 1 : st.gap);
+      for (i = 0; i <= R; i++) hw[i] = (i === 0 || i === R) ? (st.outer ? 1 : 0) : ((st.hin || (st.hl && M.hdr && i === 1)) ? 1 : 0);
+      var an = [];
+      for (i = 0; i < R; i++) for (j = 0; j < C; j++) if (o[i][j] === i * C + j) an.push({ r: i, c: j, x: M.rows[i][j] });
+      var cw = [], rh = [], tw = pad * 2;
+      for (j = 0; j < C; j++) cw[j] = M.cw[j] > 0 ? M.cw[j] + tw : tw;
+      function nat(x) { var m = 0; tabs(x.t).split('\n').forEach(function (l) { m = Math.max(m, dw(l)); }); return M.maxw > 0 ? Math.min(m, M.maxw) : m; }
+      function span(a, b, v) { var s = 0, k; for (k = a; k <= b; k++) s += v[k]; return s; }
+      function cspan(c, n) { return span(c, c + n - 1, cw) + span(c + 1, c + n - 1, vw); }
+      an.sort(function (a, b) { return a.x.cs - b.x.cs; }).forEach(function (a) {
+        if (a.x.cs === 1 && M.cw[a.c] > 0) return;
+        var need = nat(a.x) + tw, have = cspan(a.c, a.x.cs);
+        if (need > have) {
+          var free = [], k; for (k = a.c; k < a.c + a.x.cs; k++) if (!(M.cw[k] > 0)) free.push(k);
+          if (!free.length) free = [a.c + a.x.cs - 1];
+          var d = need - have; free.forEach(function (k, n) { cw[k] += Math.floor(d / free.length) + (n === free.length - 1 ? d % free.length : 0); });
+        }
+      });
+      for (i = 0; i < R; i++) rh[i] = 1;
+      function lines(a) { return wrap(a.x.t, cspan(a.c, a.x.cs) - tw, M.ovf); }
+      function rspan(r, n) { return span(r, r + n - 1, rh) + span(r + 1, r + n - 1, hw); }
+      an.sort(function (a, b) { return a.x.rs - b.x.rs; }).forEach(function (a) {
+        var need = lines(a).length, have = rspan(a.r, a.x.rs);
+        if (need > have) rh[a.r + a.x.rs - 1] += need - have;
+      });
+      var X = [], Y = [], LX = [], LY = [];
+      for (x = 0, j = 0; j <= C; j++) { LX[j] = x; x += vw[j]; if (j < C) { X[j] = x; x += cw[j]; } }
+      var W = x;
+      for (x = 0, i = 0; i <= R; i++) { LY[i] = x; x += hw[i]; if (i < R) { Y[i] = x; x += rh[i]; } }
+      var H = x, cv = [], tg = [];
+      for (i = 0; i < H; i++) { cv[i] = []; tg[i] = []; for (j = 0; j < W; j++) { cv[i][j] = ' '; tg[i][j] = 0; } }
+      function vd(j, i) { return vw[j] === 1 && (j === 0 || j === C ? st.outer : st.vin) && (j === 0 || j === C || o[i][j - 1] !== o[i][j]); }
+      function hd(i, j) { return hw[i] === 1 && (i === 0 || i === R || o[i - 1][j] !== o[i][j]); }
+      var y, k;
+      for (j = 0; j <= C; j++) for (i = 0; i < R; i++) if (vd(j, i)) for (y = Y[i]; y < Y[i] + rh[i]; y++) { cv[y][LX[j]] = st.g[1]; tg[y][LX[j]] = 1; }
+      for (i = 0; i <= R; i++) {
+        if (hw[i] !== 1) continue;
+        var hc = (M.hdr && i === 1 && st.hh) ? st.hh : st.g[2];
+        for (j = 0; j < C; j++) if (hd(i, j)) for (x = X[j]; x < X[j] + cw[j]; x++) { cv[LY[i]][x] = hc; tg[LY[i]][x] = 1; }
+        for (j = 0; j <= C; j++) {
+          if (!vw[j]) continue;
+          var m = (i > 0 && vd(j, i - 1) ? 1 : 0) | (j < C && hd(i, j) ? 2 : 0) | (i < R && vd(j, i) ? 4 : 0) | (j > 0 && hd(i, j - 1) ? 8 : 0);
+          if (vw[j] === 1 && (j === 0 || j === C ? st.outer : st.vin)) { cv[LY[i]][LX[j]] = (m === 10 && hc !== st.g[2]) ? hc : st.g[m]; tg[LY[i]][LX[j]] = 1; }
+          else if (j > 0 && j < C && j > 0 && hd(i, j - 1) && hd(i, j)) for (k = 0; k < vw[j]; k++) { cv[LY[i]][LX[j] + k] = hc; tg[LY[i]][LX[j] + k] = 1; }
+        }
+      }
+      an.forEach(function (a) {
+        var x0 = X[a.c] + pad, wd = cspan(a.c, a.x.cs) - tw, y0 = Y[a.r], ht = rspan(a.r, a.x.rs);
+        var ls = lines(a), off = a.x.va === 'm' ? Math.floor((ht - ls.length) / 2) : a.x.va === 'b' ? ht - ls.length : 0;
+        ls.forEach(function (l, n) {
+          var yy = y0 + Math.max(0, off) + n, xx = x0;
+          if (yy >= y0 + ht) return;
+          gs(align(l, wd, a.x.ha || 'l')).forEach(function (g) {
+            var w = gw(g); if (!w) { cv[yy][Math.max(x0, xx - 1)] += g; return; }
+            cv[yy][xx] = g; tg[yy][xx] = (M.hdr && a.r === 0) ? 2 : 0; if (w === 2) cv[yy][xx + 1] = ''; xx += w;
+          });
+        });
+      });
+      return cv.map(function (row, y) {
+        var s = '', t = 0, ts = [];
+        row.forEach(function (ch, x) { if (ch !== '') ts.push([ch, tg[y][x]]); });
+        while (ts.length && ts[ts.length - 1][0] === ' ') ts.pop();
+        if (!tagged) return ts.map(function (p) { return p[0]; }).join('');
+        ts.forEach(function (p) { if (p[1] !== t) { s += p[1] === 0 ? '\x1b[0m' : p[1] === 1 ? '\x1b[' + tagged + 'm' : '\x1b[1m'; t = p[1]; } s += p[0]; });
+        return s + (t ? '\x1b[0m' : '');
+      });
+    }
+
+    /* ---------------- outputs ---------------- */
+    function fence(t) { var f = '```'; while (t.indexOf(f) > -1) f += '`'; return f; }
+    function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function pipe(M, br) {
+      var C = M.rows[0].length, ws = [], al = [], rows = M.rows.map(function (row) { return row.map(function (x) { return x.t.replace(/\|/g, '\\|').replace(/\r?\n/g, br); }); });
+      for (var j = 0; j < C; j++) {
+        ws[j] = 3; rows.forEach(function (r) { ws[j] = Math.max(ws[j], dw(r[j])); });
+        var a = (M.rows[Math.min(1, M.rows.length - 1)][j].ha) || 'l';
+        al[j] = a;
+      }
+      function ln(r) { return '| ' + r.map(function (t, j) { return t + sp(ws[j] - dw(t)); }).join(' | ') + ' |'; }
+      var head = M.hdr ? rows[0] : rows[0].map(function () { return ''; }), body = M.hdr ? rows.slice(1) : rows;
+      return [ln(head), '| ' + al.map(function (a, j) { var d = new Array(ws[j] + 1).join('-'); return a === 'c' ? ':' + d.slice(2) + ':' : a === 'r' ? d.slice(1) + ':' : ':' + d.slice(1); }).join(' | ') + ' |'].concat(body.map(ln)).join('\n');
+    }
+    function htmlTable(M) {
+      var o = owner(), C = M.rows[0].length, h = '<table>\n';
+      M.rows.forEach(function (row, r) {
+        h += '  <tr>\n';
+        row.forEach(function (x, c) {
+          if (o[r][c] !== r * C + c) return;
+          var tag = M.hdr && r === 0 ? 'th' : 'td';
+          h += '    <' + tag + (x.cs > 1 ? ' colspan="' + x.cs + '"' : '') + (x.rs > 1 ? ' rowspan="' + x.rs + '"' : '') + (x.ha ? ' align="' + { l: 'left', c: 'center', r: 'right', j: 'justify' }[x.ha] + '"' : '') + '>' + esc(x.t).replace(/\n/g, '<br>') + '</' + tag + '>\n';
+        });
+        h += '  </tr>\n';
+      });
+      return h + '</table>';
+    }
+    function q(s) { return "'" + s.replace(/'/g, "'\\''") + "'"; }
+    function heredoc(t) { var d = 'EOF', n = 0; while (('\n' + t + '\n').indexOf('\n' + d + '\n') > -1) d = 'EOF_' + (++n); return "cat <<'" + d + "'\n" + t + '\n' + d; }
+    var MODE = 'text', tnote = '';
+    var BD = {
+      all: { outer: 1, vin: 1, hin: 1, hl: 1, gap: 0 }, cols: { outer: 1, vin: 1, hin: 0, hl: 1, gap: 0 },
+      rows: { outer: 1, vin: 0, hin: 1, hl: 1, gap: 1 }, outer: { outer: 1, vin: 0, hin: 0, hl: 0, gap: 1 },
+      hdr: { outer: 0, vin: 0, hin: 0, hl: 1, gap: 2 }, none: { outer: 0, vin: 0, hin: 0, hl: 0, gap: 2 }
+    };
+    function sty() {
+      var b = STY[S.style], o = BD[S.bd], r = {}, k;
+      if (!o) return b;
+      for (k in b) r[k] = b[k];
+      for (k in o) r[k] = o[k];
+      if (b.g[1] === ' ') { r.g = STY.single.g; r.hh = undefined; }
+      return r;
+    }
+    function LIM() { return Math.max(0, +$('lim').value || 0); }
+    /* shrink the max column width until every line fits the per-line character limit */
+    function fitM(M, st) {
+      var lim = LIM(); if (!lim) return M;
+      var mw = M.maxw > 0 ? M.maxw : 80, M2 = { rows: M.rows, hdr: M.hdr, pad: M.pad, ovf: M.ovf, cw: M.cw, maxw: mw };
+      for (var i = 0; i < 90 && mw > 3; i++) {
+        M2.maxw = mw; var w = 0;
+        layout(M2, st, 0).forEach(function (l) { w = Math.max(w, dw(l)); });
+        if (w <= lim) break; mw--;
+      }
+      return M2;
+    }
+    function delim(M, d) {
+      var o = owner(), C = M.rows[0].length;
+      return M.rows.map(function (row, r) { return row.map(function (x, c) { var t = o[r][c] === r * C + c ? x.t : ''; return (t.indexOf(d) > -1 || /["\n]/.test(t)) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(d); }).join('\n');
+    }
+    function jsonOut(M) {
+      var o = owner(), C = M.rows[0].length, mg = [];
+      M.rows.forEach(function (row, r) { row.forEach(function (x, c) { if (x.rs > 1 || x.cs > 1) mg.push({ row: r, col: c, rowspan: x.rs, colspan: x.cs }); }); });
+      return JSON.stringify({ rows: M.rows.map(function (row, r) { return row.map(function (x, c) { return o[r][c] === r * C + c ? x.t : ''; }); }), merges: mg }, null, 2);
+    }
+    function tex(s) { return s.replace(/[\\&%$#_{}~^]/g, function (c) { return { '\\': '\\textbackslash{}', '~': '\\textasciitilde{}', '^': '\\textasciicircum{}' }[c] || '\\' + c; }).replace(/\n/g, ' '); }
+    function latex(M) {
+      var o = owner(), C = M.rows[0].length, R = M.rows.length, al = [];
+      for (var j = 0; j < C; j++) { var a = M.rows[Math.min(1, R - 1)][j].ha; al.push(a === 'r' ? 'r' : a === 'c' ? 'c' : 'l'); }
+      var body = M.rows.map(function (row, r) {
+        var cs = [];
+        for (var c = 0; c < C; c++) {
+          var k = o[r][c], ar = Math.floor(k / C), ac = k % C, x = M.rows[ar][ac];
+          if (ar === r && ac === c) {
+            var t = tex(x.t); if (x.rs > 1) t = '\\multirow{' + x.rs + '}{*}{' + t + '}'; if (x.cs > 1) t = '\\multicolumn{' + x.cs + '}{|c|}{' + t + '}';
+            cs.push(t); c += x.cs - 1;
+          } else if (ac === c) { cs.push(x.cs > 1 ? '\\multicolumn{' + x.cs + '}{|c|}{}' : ''); c += x.cs - 1; }
+        }
+        return '  ' + cs.join(' & ') + ' \\\\ \\hline';
+      });
+      return '\\begin{tabular}{|' + al.join('|') + '|}\n  \\hline\n' + body.join('\n') + '\n\\end{tabular}';
+    }
+    function comment(t, k) {
+      var L = t.split('\n'), P = { sl: '// ', hash: '# ', dash: '-- ', semi: ';; ', rem: 'REM ' };
+      if (P[k]) return L.map(function (l) { return (P[k] + l).replace(/\s+$/, ''); }).join('\n');
+      if (k === 'c') return '/*\n' + L.map(function (l) { return (' * ' + l).replace(/\s+$/, ''); }).join('\n') + '\n */';
+      if (k === 'html') return '<!--\n' + t + '\n-->';
+      return '"""\n' + t + '\n"""';
+    }
+    function build_out() {
+      var tgt = $('target').value, color = $('ansi').value, note = '', res, lines, plain, grid = MODE === 'grid', st = tgt === 'rst' ? STY.ascii : sty(), merged = hasMerge();
+      var multi = S.rows.some(function (r) { return r.some(function (x) { return /\n/.test(x.t); }); });
+      if (grid) { var M = fitM(S, st); plain = layout(M, st, 0).join('\n'); lines = layout(M, st, tgt === 'bash' && color ? color : 0).join('\n'); }
+      else { plain = lines = MODE === 'form' ? runForm() : runText(); if (MODE === 'text') note = tnote; }
+      if (tgt === 'gh' || tgt === 'reddit') {
+        if (grid && merged) {
+          note = 'Markdown pipe tables cannot merge cells, so this is a ' + (tgt === 'gh' && $('ghm').value === 'html' ? 'HTML table' : 'box table in a code block') + '. Code blocks are plain text, so merges survive.';
+          if (tgt === 'gh' && $('ghm').value === 'html') res = htmlTable(S);
+        } else if (grid && multi && tgt === 'reddit') note = 'Reddit pipe tables cannot hold line breaks, so this is a box table in a code block.';
+        else if (grid) { res = pipe(S, tgt === 'gh' ? '<br>' : ' '); note = multi ? 'Line breaks became <br> for GitHub.' : ''; }
+      } else if (tgt === 'html') res = grid ? htmlTable(S) : '<pre>' + esc(plain) + '</pre>';
+      else if (tgt === 'htmlpre') res = '<pre>' + esc(plain) + '</pre>';
+      else if (tgt === 'csv' || tgt === 'tsv') {
+        if (grid) { res = delim(S, tgt === 'csv' ? ',' : '\t'); if (merged) note = 'Merged cells are flattened: the value stays in the top-left cell.'; }
+        else note = 'CSV and TSV need the table tab; showing plain text.';
+      } else if (tgt === 'json') res = grid ? jsonOut(S) : JSON.stringify({ lines: plain.split('\n') }, null, 2);
+      else if (tgt === 'latex') {
+        if (grid) { res = latex(S); note = 'Merged cells use \\multicolumn and \\multirow (add \\usepackage{multirow}).'; }
+        else res = '\\begin{verbatim}\n' + plain + '\n\\end{verbatim}';
+      } else if (tgt === 'bbcode') res = '[code]\n' + plain + '\n[/code]';
+      else if (tgt === 'comment') res = comment(plain, $('cm').value);
+      else if (tgt === 'rst' && grid) note = 'Uses the ascii style: reStructuredText grid tables support merged cells.';
+      if (res === undefined) {
+        if (tgt === 'gh' || tgt === 'chat') res = fence(plain) + '\n' + plain + '\n' + fence(plain);
+        else if (tgt === 'reddit') res = plain.split('\n').map(function (l) { return '    ' + l; }).join('\n');
+        else if (tgt === 'bash') {
+          if (color && grid) res = "printf '%b\\n' \\\n" + lines.split('\n').map(function (l) { return q(l.replace(/\\/g, '\\\\').replace(/\x1b/g, '\\033')); }).join(' \\\n');
+          else res = heredoc(plain);
+          note = color && grid ? 'ANSI colors use printf with single-quoted lines, so nothing expands in the shell.' : 'Quoted heredoc: the shell expands nothing inside it.';
+        } else res = plain;
+      }
+      return { text: res, note: note };
+    }
+    function show() {
+      var o = build_out(), tgt = $('target').value, lim = LIM();
+      $('out').textContent = o.text;
+      $('note').textContent = o.note; $('note').hidden = !o.note;
+      $('out')._v = o;
+      [].forEach.call(document.querySelectorAll('[data-tg]'), function (e) { e.hidden = e.getAttribute('data-tg') !== tgt; });
+      var over = 0, mx = 0;
+      if (lim && !/^(csv|tsv|json|latex|html)$/.test(tgt)) o.text.split('\n').forEach(function (l) { var w = dw(l); mx = Math.max(mx, w); if (w > lim) over++; });
+      $('lw').textContent = over ? over + ' line(s) exceed ' + lim + ' characters (longest ' + mx + '). Lower the width or max column width.' : '';
+      $('lw').hidden = !over;
+      $('ww').hidden = !/[\u1100-\u11FF\u2E80-\uFFEF]|[\u{1F000}-\u{1FFFF}\u{20000}-\u{3FFFD}]/u.test(o.text);
+    }
+
+    /* ---------------- grid UI ---------------- */
+    var timer;
+    function build() {
+      var o = owner(), C = S.rows[0].length, rc = rect(), t = document.createElement('table');
+      S.rows.forEach(function (row, r) {
+        var tr = t.insertRow();
+        row.forEach(function (x, c) {
+          if (o[r][c] !== r * C + c) return;
+          var td = tr.insertCell(), ta = document.createElement('textarea');
+          if (x.cs > 1) td.colSpan = x.cs; if (x.rs > 1) td.rowSpan = x.rs;
+          if (x.rs > 1 || x.cs > 1) td.className = 'mg';
+          if (r <= rc.r2 && r + x.rs - 1 >= rc.r1 && c <= rc.c2 && c + x.cs - 1 >= rc.c1) td.className += ' sel';
+          ta.value = x.t; ta.rows = Math.max(1, x.t.split('\n').length); ta.spellcheck = false;
+          ta.setAttribute('aria-label', 'row ' + (r + 1) + ', column ' + (c + 1));
+          ta.style.textAlign = { l: 'left', c: 'center', r: 'right', j: 'justify' }[x.ha] || 'left';
+          ta.oninput = function () { x.t = ta.value; ta.rows = Math.max(1, ta.value.split('\n').length); clearTimeout(timer); timer = setTimeout(function () { snap(); show(); }, 400); show(); };
+          ta.onfocus = ta.onmousedown = function (e) {
+            if (e.shiftKey && e.type === 'mousedown') { sel.r2 = r; sel.c2 = c; e.preventDefault(); mark(); return; }
+            if (e.type === 'focus' && (sel.r2 !== r || sel.c2 !== c || sel.r1 !== r || sel.c1 !== c) && !e.shiftKey) { sel = { r1: r, c1: c, r2: r, c2: c }; mark(); }
+          };
+          td.appendChild(ta);
+        });
+      });
+      $('grid').innerHTML = ''; $('grid').appendChild(t);
+      $('hdr').checked = S.hdr; $('bd').value = S.bd || ''; $('pad').value = S.pad; $('maxw').value = S.maxw; $('ovf').value = S.ovf;
+      $('cw').value = S.cw[rc.c1] || 0;
+      var sb = $('styles'); sb.innerHTML = '';
+      Object.keys(STY).forEach(function (k) {
+        var b = document.createElement('button'), M = fresh([[cell('A'), cell('B'), cell('C')], [cell('merged'), cell(), cell()], [cell('1'), cell('2'), cell('3')]]);
+        M.rows[1][0].cs = 2; M.rows[1][2].t = 'x';
+        b.type = 'button'; b.className = k === S.style ? 'on' : '';
+        b.innerHTML = '<b>' + k + '</b><pre></pre>'; b.lastChild.textContent = layout(M, STY[k], 0).join('\n');
+        b.onclick = function () { snap(); S.style = k; build(); };
+        sb.appendChild(b);
+      });
+      show();
+    }
+    function mark() {
+      var o = owner(), C = S.rows[0].length, rc = rect();
+      [].forEach.call($('grid').querySelectorAll('td'), function (td) {
+        var r = td.parentNode.rowIndex, c = 0, x;
+        /* find the cell: count anchors in this row up to td */
+        var cells = [].slice.call(td.parentNode.cells), idx = cells.indexOf(td), seen = -1;
+        for (c = 0; c < C; c++) { if (o[r][c] === r * C + c && ++seen === idx) break; }
+        x = S.rows[r][c];
+        td.className = (x.rs > 1 || x.cs > 1 ? 'mg' : '') + (r <= rc.r2 && r + x.rs - 1 >= rc.r1 && c <= rc.c2 && c + x.cs - 1 >= rc.c1 ? ' sel' : '');
+      });
+      $('cw').value = S.cw[rc.c1] || 0;
+    }
+    function insert(ax, k) { /* ax 0=row 1=col; insert before index k */
+      var R = S.rows.length, C = S.rows[0].length, r, c;
+      for (r = 0; r < R; r++) for (c = 0; c < C; c++) {
+        var x = S.rows[r][c];
+        if (ax === 0 && r < k && k <= r + x.rs - 1) x.rs++;
+        if (ax === 1 && c < k && k <= c + x.cs - 1) x.cs++;
+      }
+      if (ax === 0) { var nr = []; for (c = 0; c < C; c++) nr.push(cell()); S.rows.splice(k, 0, nr); }
+      else { S.rows.forEach(function (row) { row.splice(k, 0, cell()); }); S.cw.splice(k, 0, 0); }
+    }
+    function remove(ax, k) {
+      var R = S.rows.length, C = S.rows[0].length, r, c;
+      if ((ax === 0 ? R : C) < 2) return;
+      for (r = 0; r < R; r++) for (c = 0; c < C; c++) {
+        var x = S.rows[r][c], p = ax === 0 ? r : c, n = ax === 0 ? x.rs : x.cs;
+        if (n > 1 && p <= k && k <= p + n - 1) {
+          if (p === k) { var t = ax === 0 ? S.rows[r + 1][c] : S.rows[r][c + 1]; t.t = x.t; t.ha = x.ha; t.va = x.va; t.rs = x.rs; t.cs = x.cs; if (ax === 0) t.rs--; else t.cs--; x.rs = x.cs = 1; }
+          else if (ax === 0) x.rs--; else x.cs--;
+        }
+      }
+      if (ax === 0) S.rows.splice(k, 1); else { S.rows.forEach(function (row) { row.splice(k, 1); }); S.cw.splice(k, 1); }
+    }
+    var ACT = {
+      undo: function () { if (undo.length) { redo.push(JSON.stringify(S)); restore(undo.pop()); } },
+      redo: function () { if (redo.length) { undo.push(JSON.stringify(S)); restore(redo.pop()); } },
+      addRow: function () { var rc = rect(); snap(); insert(0, rc.r2 + 1); sel = { r1: rc.r2 + 1, c1: rc.c1, r2: rc.r2 + 1, c2: rc.c1 }; build(); },
+      addCol: function () { var rc = rect(); snap(); insert(1, rc.c2 + 1); sel = { r1: rc.r1, c1: rc.c2 + 1, r2: rc.r1, c2: rc.c2 + 1 }; build(); },
+      delRow: function () { var rc = rect(); snap(); for (var k = rc.r2; k >= rc.r1; k--) remove(0, k); sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; build(); },
+      delCol: function () { var rc = rect(); snap(); for (var k = rc.c2; k >= rc.c1; k--) remove(1, k); sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; build(); },
+      merge: function () {
+        var rc = rect(); if (rc.r1 === rc.r2 && rc.c1 === rc.c2) return; snap();
+        for (var r = rc.r1; r <= rc.r2; r++) for (var c = rc.c1; c <= rc.c2; c++) { S.rows[r][c].rs = S.rows[r][c].cs = 1; }
+        var a = S.rows[rc.r1][rc.c1]; a.rs = rc.r2 - rc.r1 + 1; a.cs = rc.c2 - rc.c1 + 1;
+        sel = { r1: rc.r1, c1: rc.c1, r2: rc.r1, c2: rc.c1 }; build();
+      },
+      unmerge: function () { var rc = rect(); snap(); for (var r = rc.r1; r <= rc.r2; r++) for (var c = rc.c1; c <= rc.c2; c++) S.rows[r][c].rs = S.rows[r][c].cs = 1; build(); }
+    };
+    function setAlign(key, v) {
+      var rc = rect(); snap(); var o = owner(), C = S.rows[0].length;
+      for (var r = rc.r1; r <= rc.r2; r++) for (var c = rc.c1; c <= rc.c2; c++) if (o[r][c] === r * C + c) S.rows[r][c][key] = v;
+      build();
+    }
+    /* ---------------- import ---------------- */
+    function parseDelim(text, d) {
+      var rows = [], row = [], f = '', inq = false, i, ch;
+      text = text.replace(/\r\n?/g, '\n');
+      for (i = 0; i < text.length; i++) {
+        ch = text[i];
+        if (inq) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else inq = false; } else f += ch; }
+        else if (ch === '"' && f === '') inq = true;
+        else if (ch === d) { row.push(f); f = ''; }
+        else if (ch === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+        else f += ch;
+      }
+      if (f !== '' || row.length) { row.push(f); rows.push(row); }
+      return rows;
+    }
+    function fromRows(rows) {
+      var C = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
+      return fresh(rows.map(function (r) { var o = []; for (var j = 0; j < C; j++) o.push(cell(r[j] || '')); return o; }));
+    }
+    function fromHtml(html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html'), t = doc.querySelector('table');
+      if (!t) return null;
+      var trs = [].slice.call(t.querySelectorAll('tr')), occ = [], items = [], maxC = 1;
+      trs.forEach(function (tr, r) {
+        var c = 0; occ[r] = occ[r] || [];
+        [].forEach.call(tr.children, function (td) {
+          if (!/^t[dh]$/i.test(td.tagName)) return;
+          while (occ[r][c]) c++;
+          var rs = Math.max(1, +td.getAttribute('rowspan') || 1), cs = Math.max(1, +td.getAttribute('colspan') || 1);
+          [].forEach.call(td.querySelectorAll('br'), function (b) { b.replaceWith('\n'); });
+          items.push({ r: r, c: c, rs: rs, cs: cs, t: td.textContent.replace(/\u00a0/g, ' ').replace(/^\s+|\s+$/g, '') });
+          for (var i = 0; i < rs; i++) for (var j = 0; j < cs; j++) { occ[r + i] = occ[r + i] || []; occ[r + i][c + j] = 1; }
+          c += cs; maxC = Math.max(maxC, c);
+        });
+      });
+      var R = Math.max(trs.length, occ.length), g = [];
+      for (var r = 0; r < R; r++) { g[r] = []; for (var j = 0; j < maxC; j++) g[r][j] = cell(); }
+      items.forEach(function (it) { var x = g[it.r][it.c]; x.t = it.t; x.rs = Math.min(it.rs, R - it.r); x.cs = Math.min(it.cs, maxC - it.c); });
+      return fresh(g);
+    }
+    function load(M, msg) { snap(); var k = S.style; S = M; S.style = k; sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; build(); $('status').textContent = msg; }
+    function importText(t) {
+      var d = t.indexOf('\t') > -1 ? '\t' : (t.indexOf(',') > -1 ? ',' : null);
+      load(d ? fromRows(parseDelim(t, d)) : fromRows(t.replace(/\r/g, '').split('\n').map(function (l) { return [l]; })), 'Imported as ' + (d === '\t' ? 'TSV' : d ? 'CSV' : 'plain lines') + '.');
+    }
+    $('paste').addEventListener('paste', function (e) {
+      var cd = e.clipboardData; if (!cd) return;
+      var html = cd.getData('text/html'), M = html ? fromHtml(html) : null;
+      e.preventDefault();
+      if (M) { load(M, 'Imported from HTML clipboard; merged cells kept.'); return; }
+      importText(cd.getData('text/plain'));
+    });
+    $('paste').addEventListener('change', function () { if (this.value) { importText(this.value); this.value = ''; } });
+    $('file').addEventListener('change', function () {
+      var f = this.files[0]; if (!f) return;
+      var fr = new FileReader(); fr.onload = function () { importText(String(fr.result)); }; fr.readAsText(f);
+    });
+    $('sample').onclick = function () {
+      var M = fromRows([['Fake inventory', '', '', ''], ['Item', 'Qty', 'Note', 'Status'], ['Widget', '12', 'Ships Friday,\nboxed', 'OK'], ['Gadget 🎮', '3', 'Backorder', 'LOW'], ['日本語', '7', 'Total', '']]);
+      M.rows[0][0].cs = 4; M.rows[0][0].ha = 'c'; M.rows[2][2].va = 'm'; M.rows[3][3].rs = 1; M.rows[4][2].cs = 2;
+      M.rows[2][3].rs = 2; M.rows[2][3].t = 'see\nnotes'; M.rows[2][3].va = 'm'; M.rows[3][3].t = '';
+      load(M, 'Loaded fake sample data.');
+    };
+
+    /* ---------------- text tools ---------------- */
+    var MA = {
+      bold: [0x1D400, 0x1D41A, 0x1D7CE], italic: [0x1D434, 0x1D44E, 0, { h: 0x210E }], bolditalic: [0x1D468, 0x1D482],
+      script: [0x1D49C, 0x1D4B6, 0, { B: 0x212C, E: 0x2130, F: 0x2131, H: 0x210B, I: 0x2110, L: 0x2112, M: 0x2133, R: 0x211B, e: 0x212F, g: 0x210A, o: 0x2134 }],
+      boldscript: [0x1D4D0, 0x1D4EA], fraktur: [0x1D504, 0x1D51E, 0, { C: 0x212D, H: 0x210C, I: 0x2111, R: 0x211C, Z: 0x2128 }], boldfraktur: [0x1D56C, 0x1D586],
+      double: [0x1D538, 0x1D552, 0x1D7D8, { C: 0x2102, H: 0x210D, N: 0x2115, P: 0x2119, Q: 0x211A, R: 0x211D, Z: 0x2124 }],
+      sans: [0x1D5A0, 0x1D5BA, 0x1D7E2], sansbold: [0x1D5D4, 0x1D5EE, 0x1D7EC], sansitalic: [0x1D608, 0x1D622], sansbolditalic: [0x1D63C, 0x1D656],
+      mono: [0x1D670, 0x1D68A, 0x1D7F6], wide: [0xFF21, 0xFF41, 0xFF10], circled: [0x24B6, 0x24D0, 0], squared: [0x1F130, 0x1F130], negsquared: [0x1F170, 0x1F170]
+    };
+    var FL = [['', 'none'], ['bold', 'serif bold'], ['italic', 'serif italic'], ['bolditalic', 'serif bold italic'], ['script', 'script'], ['boldscript', 'bold script'], ['fraktur', 'fraktur'], ['boldfraktur', 'bold fraktur'], ['double', 'double-struck'], ['sans', 'sans'], ['sansbold', 'sans bold'], ['sansitalic', 'sans italic'], ['sansbolditalic', 'sans bold italic'], ['mono', 'monospace'], ['wide', 'fullwidth'], ['circled', 'circled'], ['squared', 'squared'], ['negsquared', 'negative squared'], ['small', 'small caps'], ['sup', 'superscript'], ['sub', 'subscript'], ['flip', 'upside down'], ['strike', 'strikethrough'], ['under', 'underline'], ['dunder', 'double underline'], ['slash', 'slashed']];
+    var AZ = 'abcdefghijklmnopqrstuvwxyz', SMALL = 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ', SUP = 'ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖqʳˢᵗᵘᵛʷˣʸᶻ', SUB = 'ₐbcdₑfgₕᵢⱼₖₗₘₙₒₚqᵣₛₜᵤᵥwₓyz', FLIP = 'ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz';
+    var COMB = { strike: '\u0336', under: '\u0332', dunder: '\u0333', slash: '\u0338' };
+    function fancy(s, k) {
+      if (!k) return s;
+      if (COMB[k]) return Array.from(s).map(function (c) { return c === ' ' || c === '\n' ? c : c + COMB[k]; }).join('');
+      var arr = Array.from(s);
+      if (k === 'flip') return arr.reverse().map(function (c) { var i = AZ.indexOf(c.toLowerCase()); return i > -1 ? FLIP[i] : c; }).join('');
+      return arr.map(function (c) {
+        var i = AZ.indexOf(c.toLowerCase()), d = '0123456789'.indexOf(c);
+        if (k === 'small') return i > -1 ? SMALL[i] : c;
+        if (k === 'sup') return i > -1 ? SUP[i] : d > -1 ? '⁰¹²³⁴⁵⁶⁷⁸⁹'[d] : c;
+        if (k === 'sub') return i > -1 ? SUB[i] : d > -1 ? '₀₁₂₃₄₅₆₇₈₉'[d] : c;
+        var m = MA[k], cc = c.charCodeAt(0);
+        if (m[3] && m[3][c]) return String.fromCodePoint(m[3][c]);
+        if (cc >= 65 && cc <= 90) return String.fromCodePoint(m[0] + cc - 65);
+        if (cc >= 97 && cc <= 122) return String.fromCodePoint(m[1] + cc - 97);
+        if (cc >= 48 && cc <= 57) { if (k === 'circled') return String.fromCodePoint(cc === 48 ? 0x24EA : 0x2460 + cc - 49); return m[2] ? String.fromCodePoint(m[2] + cc - 48) : c; }
+        return k === 'wide' && cc === 32 ? '\u3000' : c;
+      }).join('');
+    }
+    function opts(el, list) { $(el).innerHTML = list.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join(''); }
+    opts('fancy', FL);
+    opts('mda', [['h1', 'heading 1'], ['h2', 'heading 2'], ['h3', 'heading 3'], ['bold', 'bold'], ['italic', 'italic'], ['bolditalic', 'bold italic'], ['strike', 'strikethrough'], ['code', 'inline code'], ['underline', 'underline'], ['spoiler', 'spoiler'], ['quote', 'blockquote'], ['bullet', 'bullet list'], ['numbered', 'numbered list'], ['task', 'task list'], ['codeblock', 'code block'], ['alert', 'GitHub alert'], ['details', 'GitHub collapsible']]);
+    opts('mdd', [['github', 'GitHub'], ['reddit', 'Reddit'], ['discord', 'Discord'], ['slack', 'Slack'], ['whatsapp', 'WhatsApp'], ['telegram', 'Telegram']]);
+    opts('lact', [['sort', 'sort A→Z'], ['rsort', 'sort Z→A'], ['uniq', 'remove duplicates'], ['rev', 'reverse order'], ['num', 'number lines'], ['trim', 'trim spaces'], ['blank', 'remove blank lines'], ['up', 'UPPERCASE'], ['low', 'lowercase'], ['title', 'Title Case']]);
+    function rep(c, n) { return n > 0 ? new Array(n + 1).join(c) : ''; }
+    function box(t, w, ha, st, fixed) {
+      var M = fresh([[cell(t)]]); M.hdr = false; M.maxw = w - 4; if (fixed) M.cw = [w - 4]; M.rows[0][0].ha = ha;
+      return layout(M, st.outer ? st : STY.single, 0).join('\n');
+    }
+    function tree(L) {
+      var d = L.map(function (l) { return { t: l.trim(), d: Math.floor(l.match(/^[ \t]*/)[0].replace(/\t/g, '  ').length / 2) }; }).filter(function (x) { return x.t; });
+      return d.map(function (x, i) {
+        var p = '';
+        for (var k = 1; k <= x.d; k++) {
+          var more = false;
+          for (var j = i + 1; j < d.length; j++) { if (d[j].d < k) break; if (d[j].d === k) { more = true; break; } }
+          p += k < x.d ? (more ? '│   ' : '    ') : (more ? '├── ' : '└── ');
+        }
+        return p + x.t;
+      }).join('\n');
+    }
+    var MD = {
+      github: { b: '**', i: '*', s: '~~', c: '`', h: 1, q: 1, task: 1, alert: 1, det: 1 },
+      reddit: { b: '**', i: '*', s: '~~', c: '`', h: 1, q: 1, sp: ['>!', '!<'] },
+      discord: { b: '**', i: '*', s: '~~', c: '`', h: 1, q: 1, u: ['__', '__'], sp: ['||', '||'] },
+      slack: { b: '*', i: '_', s: '~', c: '`', q: 1 },
+      whatsapp: { b: '*', i: '_', s: '~', c: '`', q: 1 },
+      telegram: { b: '*', i: '_', s: '~', c: '`', q: 1, u: ['__', '__'], sp: ['||', '||'] }
+    };
+    function md(L, a, D) {
+      var ne = L.filter(function (l) { return l.trim(); }), t = L.join('\n'), n = 0, pre = { h1: '# ', h2: '## ', h3: '### ' };
+      function each(f) { return L.map(function (l) { return l.trim() ? f(l.trim()) : l; }).join('\n'); }
+      if (a === 'codeblock') return fence(t) + '\n' + t + '\n' + fence(t);
+      if (a === 'alert') return D.alert ? '> [!NOTE]\n' + L.map(function (l) { return '> ' + l; }).join('\n') : null;
+      if (a === 'details') return D.det ? '<details>\n<summary>' + (ne[0] || 'Details').trim() + '</summary>\n\n' + ne.slice(1).join('\n') + '\n\n</details>' : null;
+      if (pre[a]) return D.h ? each(function (l) { return pre[a] + l; }) : null;
+      if (a === 'quote') return D.q ? each(function (l) { return '> ' + l; }) : null;
+      if (a === 'bullet') return each(function (l) { return '- ' + l; });
+      if (a === 'numbered') return each(function (l) { return (++n) + '. ' + l; });
+      if (a === 'task') return D.task ? each(function (l) { return '- [ ] ' + l; }) : null;
+      var m = { bold: D.b && [D.b, D.b], italic: D.i && [D.i, D.i], bolditalic: D.b && D.i && [D.b + D.i, D.i + D.b], strike: D.s && [D.s, D.s], code: D.c && [D.c, D.c], underline: D.u, spoiler: D.sp }[a];
+      return m ? each(function (l) { return m[0] + l + m[1]; }) : null;
+    }
+    var LA = {
+      sort: function (l) { return l.slice().sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); }); },
+      uniq: function (l) { return l.filter(function (x, i) { return l.indexOf(x) === i; }); },
+      rev: function (l) { return l.slice().reverse(); },
+      num: function (l) { return l.map(function (x, i) { return (i + 1) + '. ' + x; }); },
+      trim: function (l) { return l.map(function (x) { return x.trim(); }); },
+      blank: function (l) { return l.filter(function (x) { return x.trim(); }); },
+      up: function (l) { return l.map(function (x) { return x.toUpperCase(); }); },
+      low: function (l) { return l.map(function (x) { return x.toLowerCase(); }); },
+      title: function (l) { return l.map(function (x) { return x.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }); }
+    };
+    LA.rsort = function (l) { return LA.sort(l).reverse(); };
+    var HINT = {
+      asis: 'Leaves the text alone. Pair it with a fancy style.',
+      align: 'Wraps to the line width, then aligns every line. Justify leaves the last line of each paragraph alone.',
+      box: 'Draws the text in a box using the style and borders from the table tab.',
+      banner: 'Centered uppercase banner in a double border.',
+      heading: 'One underlined heading per line.',
+      divider: 'A rule at the line width. The first line of text becomes its label.',
+      list: 'One item per line, wrapped with a hanging indent.',
+      tree: 'Indent children by two spaces or a tab per level.',
+      kv: 'One "key: value" (or key=value) per line, aligned.',
+      columns: 'Splits the lines into side-by-side columns.',
+      markdown: 'Applies Markdown for the chosen platform, line by line. Telegram MarkdownV2 also needs special characters escaped.',
+      lines: 'Line utilities: sort, dedupe, number, reverse, case.'
+    };
+    function runText() {
+      var tool = $('tool').value, w = Math.max(10, +$('tw').value || 40), t = $('tin').value.replace(/\r/g, ''), al = $('talign').value, st = sty(), f = $('fancy').value, res;
+      if (LIM()) w = Math.min(w, LIM());
+      var L = t.split('\n'), ne = L.filter(function (l) { return l.trim(); }), hc = st.g[2].trim() || '-';
+      tnote = '';
+      if (tool === 'asis') res = t;
+      else if (tool === 'align') res = wrap(t, w, 'wrap').map(function (l) { return align(l, w, al).replace(/\s+$/, ''); }).join('\n');
+      else if (tool === 'box') res = box(t, w, 'l', st, false);
+      else if (tool === 'banner') res = box('\n' + t.trim().toUpperCase() + '\n', w, 'c', STY.double, true);
+      else if (tool === 'heading') res = ne.map(function (l) { return l.trim() + '\n' + rep(hc, dw(l.trim())); }).join('\n\n');
+      else if (tool === 'divider') { var lb = (ne[0] || '').trim(); res = lb ? rep(hc, 3) + ' ' + lb + ' ' + rep(hc, Math.max(3, w - dw(lb) - 5)) : rep(hc, w); }
+      else if (tool === 'list') {
+        var n = 0, b = $('tbul').value, out = [];
+        ne.forEach(function (l) { n++; var p = b === 'num' ? n + '. ' : b === 'dash' ? '- ' : '• '; wrap(l.trim(), w - dw(p), 'wrap').forEach(function (x, i) { out.push((i ? sp(dw(p)) : p) + x.s); }); });
+        res = out.join('\n');
+      } else if (tool === 'tree') res = tree(L);
+      else if (tool === 'kv') {
+        var rows = ne.map(function (l) { var m = l.match(/^([^:=]*)[:=](.*)$/); return m ? [m[1].trim(), m[2].trim()] : [l.trim(), '']; }), kw = 0;
+        rows.forEach(function (r) { kw = Math.max(kw, dw(r[0])); });
+        res = rows.map(function (r) { return r[0] + sp(kw - dw(r[0])) + ' : ' + r[1]; }).join('\n');
+      } else if (tool === 'markdown') {
+        res = md(L, $('mda').value, MD[$('mdd').value]);
+        if (res === null) { res = t; tnote = 'That format is not supported on ' + $('mdd').value + '; text left unchanged.'; }
+      } else if (tool === 'lines') res = LA[$('lact').value](L).join('\n');
+      else {
+        var cn = Math.max(2, +$('tcols').value || 2), per = Math.ceil(ne.length / cn), cs = [];
+        for (var i = 0; i < cn; i++) cs.push(cell(ne.slice(i * per, (i + 1) * per).join('\n')));
+        var M = fresh([cs]); M.hdr = false; M.pad = 0; M.maxw = Math.floor(w / cn) - 2;
+        res = layout(M, STY.borderless, 0).join('\n');
+      }
+      return f ? fancy(res, f) : res;
+    }
+    function sync() {
+      [].forEach.call(document.querySelectorAll('[data-for]'), function (e) { e.hidden = e.getAttribute('data-for').split(' ').indexOf($('tool').value) < 0; });
+      $('thint').textContent = HINT[$('tool').value];
+    }
+
+    /* ---------------- form builder ---------------- */
+    var FT = { text: 'text field', long: 'long answer', check: 'checkbox', choice: 'choice', drop: 'dropdown', date: 'date', rating: 'rating 1-5', section: 'section heading', note: 'note' };
+    var PH = { text: 'default value', long: 'default text', check: 'type anything to pre-check', choice: 'options, comma-separated', drop: 'options, comma-separated', date: 'date', rating: '1-5' };
+    var F = [
+      { t: 'section', l: 'Contact', v: '' }, { t: 'text', l: 'Name', v: '', r: 1 }, { t: 'date', l: 'Date', v: '' },
+      { t: 'choice', l: 'Plan', v: 'Free, Pro, Team' }, { t: 'check', l: 'I agree to the terms', v: '' }, { t: 'long', l: 'Comments', v: '', n: 4, s: 2 }
+    ];
+    var BL = 24, BLL = 32;
+    function ctrl(f, fill) {
+      var o = f.v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (f.t === 'text') return [fill && f.v ? f.v : rep('_', BL)];
+      if (f.t === 'long') { var b = []; for (var i = 0; i < (f.n || 3); i++) b.push(rep('_', BLL)); return fill && f.v ? f.v.split('\n') : b; }
+      if (f.t === 'check') return [fill && f.v ? '[x]' : '[ ]'];
+      if (f.t === 'choice') return o.map(function (x) { return (fill && x[0] === '*' ? '(x) ' : '( ) ') + x.replace(/^\*/, ''); });
+      if (f.t === 'drop') { var pk = o.filter(function (x) { return x[0] === '*'; })[0]; return [fill && pk ? '[ ' + pk.slice(1) + ' v ]' : '[ ' + o.map(function (x) { return x.replace(/^\*/, ''); }).join(' | ') + ' v ]']; }
+      if (f.t === 'date') return [fill && f.v ? f.v : '__ / __ / ____'];
+      if (f.t === 'rating') return [[1, 2, 3, 4, 5].map(function (n) { return fill && +f.v === n ? '[x]' : '[' + n + ']'; }).join(' ')];
+      return [''];
+    }
+    function lab(f) { return f.l + (f.r && f.t !== 'section' && f.t !== 'note' ? ' *' : ''); }
+    function isHead(f) { return f.t === 'section' || f.t === 'note'; }
+    /* table model of the form: 'table' = label | control, 'grid' = cn field columns */
+    function formM(kind, fill, w, cn) {
+      var rows = [], M, cur = [], col = 0, cwid = Math.max(8, Math.floor(w / cn) - 4);
+      BL = kind === 'table' ? 24 : Math.min(24, cwid); BLL = kind === 'table' ? 32 : Math.min(32, cwid);
+      if (kind === 'table') {
+        M = fresh(F.map(function (f) {
+          if (isHead(f)) { var c = [cell(f.t === 'section' ? f.l.toUpperCase() : f.l), cell()]; c[0].cs = 2; c[0].ha = f.t === 'section' ? 'c' : 'l'; return c; }
+          return [cell(lab(f)), cell(ctrl(f, fill).join('\n'))];
+        }));
+        M.maxw = w;
+      } else {
+        var flush = function () { if (cur.length) { while (col < cn) { cur.push(cell()); col++; } rows.push(cur); cur = []; col = 0; } };
+        F.forEach(function (f) {
+          var span = isHead(f) ? cn : Math.max(1, Math.min(cn, +f.s || 1)), c = cell();
+          if (col + span > cn) flush();
+          c.t = f.t === 'section' ? f.l.toUpperCase() : f.t === 'note' ? f.l : f.t === 'check' ? ctrl(f, fill)[0] + ' ' + lab(f) : lab(f) + '\n' + ctrl(f, fill).join('\n');
+          if (f.t === 'section') c.ha = 'c';
+          c.cs = span; cur.push(c); col++;
+          for (var k = 1; k < span; k++) { cur.push(cell()); col++; }
+          if (span === cn) flush();
+        });
+        flush();
+        M = fresh(rows); M.maxw = cwid;
+      }
+      M.hdr = false;
+      return M;
+    }
+    function runForm() {
+      if (!F.length) return '';
+      var lay = $('flay').value, fill = $('ffill').checked, w = Math.max(20, +$('fw').value || 48), cn = Math.max(1, +$('fcols').value || 2), st = sty(), hc = st.g[2].trim() || '-', out = [], lw = 0;
+      if (LIM()) w = Math.min(w, LIM());
+      if (lay === 'table' || lay === 'grid') return layout(fitM(formM(lay, fill, w, cn), st), st, 0).join('\n');
+      BL = 24; BLL = 32;
+      F.forEach(function (f) { if (!isHead(f) && f.t !== 'check') lw = Math.max(lw, dw(lab(f))); });
+      F.forEach(function (f) {
+        if (f.t === 'section') { out.push('', f.l, rep(hc, dw(f.l))); return; }
+        if (f.t === 'note') { wrap(f.l, w, 'wrap').forEach(function (x) { out.push(x.s); }); return; }
+        var c = ctrl(f, fill);
+        if (f.t === 'check') { out.push(c[0] + ' ' + lab(f)); return; }
+        if (lay === 'kv') { var pre = lab(f) + sp(lw - dw(lab(f))) + ' : '; c.forEach(function (x, i) { out.push((i ? sp(dw(pre)) : pre) + x); }); return; }
+        if (c.length > 1) { out.push(lab(f) + ':'); c.forEach(function (x) { out.push('  ' + x); }); } else out.push(lab(f) + ': ' + c[0]);
+      });
+      var txt = out.join('\n').replace(/^\n/, '');
+      return lay === 'box' ? box(txt, w, 'l', st, true) : txt;
+    }
+    function ea(x) { return String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+    function buildForm() {
+      $('flist').innerHTML = F.map(function (f, i) {
+        var h = isHead(f), lg = f.t === 'long';
+        return '<div class="tx_f" data-i="' + i + '"><select data-k="t" aria-label="field type">' + Object.keys(FT).map(function (k) { return '<option value="' + k + '"' + (k === f.t ? ' selected' : '') + '>' + FT[k] + '</option>'; }).join('') + '</select>'
+          + (f.t === 'note' ? '<textarea data-k="l" rows="2" aria-label="note text">' + ea(f.l) + '</textarea>' : '<input type="text" data-k="l" value="' + ea(f.l) + '" aria-label="label" placeholder="label">')
+          + (h ? '' : lg ? '<textarea data-k="v" rows="3" aria-label="default text" placeholder="default text (optional)">' + ea(f.v) + '</textarea>' : '<input type="text" data-k="v" value="' + ea(f.v) + '" aria-label="value" placeholder="' + PH[f.t] + '">')
+          + (h ? '' : '<input type="number" data-k="s" min="1" max="6" value="' + (f.s || 1) + '" title="column span" aria-label="column span">')
+          + (lg ? '<input type="number" data-k="n" min="1" max="20" value="' + (f.n || 3) + '" title="blank lines" aria-label="blank lines">' : '')
+          + (h ? '' : '<label><input type="checkbox" data-k="r"' + (f.r ? ' checked' : '') + '> required</label>')
+          + '<span class="tx_seg"><button type="button" data-m="up" aria-label="Move up">↑</button><button type="button" data-m="dn" aria-label="Move down">↓</button><button type="button" data-m="rm" aria-label="Remove field">×</button></span></div>';
+      }).join('');
+      show();
+    }
+    $('ftype').innerHTML = Object.keys(FT).map(function (k) { return '<option value="' + k + '">' + FT[k] + '</option>'; }).join('');
+    $('fadd').onclick = function () { var t = $('ftype').value; F.push({ t: t, l: t === 'section' ? 'Section' : t === 'note' ? 'Note' : 'Field', v: '' }); buildForm(); };
+    $('fsend').onclick = function () {
+      var M = formM($('flay').value === 'grid' ? 'grid' : 'table', $('ffill').checked, Math.max(20, +$('fw').value || 48), Math.max(1, +$('fcols').value || 2));
+      load(M, 'Form loaded into the table editor.'); $('tab-grid').click();
+    };
+    function fedit(e) {
+      var el = e.target, row = el.closest('.tx_f'), k = el.getAttribute('data-k'); if (!row || !k) return;
+      var f = F[+row.getAttribute('data-i')]; f[k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.type === 'number' ? (+el.value || 1) : el.value;
+      if (k === 't') buildForm(); else show();
+    }
+    $('flist').addEventListener('input', fedit);
+    $('flist').addEventListener('change', function (e) { if (e.target.getAttribute('data-k') === 't') fedit(e); });
+    $('flist').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-m]'); if (!b) return;
+      var i = +b.closest('.tx_f').getAttribute('data-i'), m = b.getAttribute('data-m');
+      if (m === 'rm') F.splice(i, 1);
+      else { var j = m === 'up' ? i - 1 : i + 1; if (j < 0 || j >= F.length) return; var t = F[i]; F[i] = F[j]; F[j] = t; }
+      buildForm();
+    });
+    ['tool', 'tw', 'talign', 'tbul', 'tcols', 'tin', 'fancy', 'mda', 'mdd', 'lact'].forEach(function (id) { $(id).addEventListener('input', function () { sync(); show(); }); });
+    ['flay', 'fw', 'fcols', 'ffill', 'lim'].forEach(function (id) { $(id).addEventListener('input', show); });
+
+    /* ---------------- table operations ---------------- */
+    function say(m) { $('status').textContent = m; }
+    function mv(ax, d) {
+      if (hasMerge()) { say('Unmerge all cells before moving rows or columns.'); return; }
+      var rc = rect(), i = ax ? rc.c1 : rc.r1, j = i + d, n = ax ? S.rows[0].length : S.rows.length;
+      if (j < 0 || j >= n) return; snap();
+      if (ax) { S.rows.forEach(function (row) { var t = row[i]; row[i] = row[j]; row[j] = t; }); var w = S.cw[i] || 0; S.cw[i] = S.cw[j] || 0; S.cw[j] = w; sel = { r1: rc.r1, c1: j, r2: rc.r1, c2: j }; }
+      else { var t = S.rows[i]; S.rows[i] = S.rows[j]; S.rows[j] = t; sel = { r1: j, c1: rc.c1, r2: j, c2: rc.c1 }; }
+      build();
+    }
+    function dup(ax) {
+      var rc = rect(), k = ax ? rc.c2 : rc.r2; snap(); insert(ax, k + 1);
+      if (ax) S.rows.forEach(function (row) { var s = row[k], d = row[k + 1]; d.t = s.t; d.ha = s.ha; d.va = s.va; });
+      else S.rows[k].forEach(function (s, c) { var d = S.rows[k + 1][c]; d.t = s.t; d.ha = s.ha; d.va = s.va; });
+      build();
+    }
+    function transpose() {
+      snap(); var R = S.rows.length, C = S.rows[0].length, n = [];
+      for (var c = 0; c < C; c++) { n[c] = []; for (var r = 0; r < R; r++) { var x = S.rows[r][c], y = cell(x.t); y.ha = x.ha; y.va = x.va; y.rs = x.cs; y.cs = x.rs; n[c][r] = y; } }
+      S.rows = n; S.cw = []; sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; build();
+    }
+    function sortBy(dir) {
+      if (hasMerge()) { say('Unmerge all cells before sorting.'); return; }
+      snap(); var c = rect().c1, h = S.hdr ? 1 : 0, body = S.rows.slice(h);
+      body.sort(function (a, b) { var x = a[c].t, y = b[c].t, nx = parseFloat(x), ny = parseFloat(y); return dir * ((!isNaN(nx) && !isNaN(ny)) ? nx - ny : x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' })); });
+      S.rows = S.rows.slice(0, h).concat(body); build();
+    }
+    function mapSel(fn) {
+      var rc = rect(), o = owner(), C = S.rows[0].length; snap();
+      for (var r = rc.r1; r <= rc.r2; r++) for (var c = rc.c1; c <= rc.c2; c++) if (o[r][c] === r * C + c) S.rows[r][c].t = fn(S.rows[r][c].t);
+      build();
+    }
+    /* split a cell in half. A merged cell is cut in two; a single cell gets a new sub-column
+       (ax 1) or sub-row (ax 0), and every other cell that ended there widens to cover both halves. */
+    function splitCell(ax) {
+      var rc = rect(), r = rc.r1, c = rc.c1, x = S.rows[r][c], k = ax ? 'cs' : 'rs', o = ax ? 'rs' : 'cs';
+      snap();
+      if (x[k] > 1) {
+        var a = Math.floor(x[k] / 2), n = ax ? S.rows[r][c + a] : S.rows[r + a][c];
+        n.t = ''; n.ha = x.ha; n.va = x.va; n[k] = x[k] - a; n[o] = x[o]; x[k] = a;
+      } else {
+        insert(ax ? 1 : 0, (ax ? c : r) + 1);
+        var nw = ax ? S.rows[r][c + 1] : S.rows[r + 1][c], ow = owner(), C = S.rows[0].length, N = ax ? S.rows.length : C, seen = {};
+        nw[o] = x[o]; nw.ha = x.ha; nw.va = x.va;
+        var tk = r * C + c, nk = ax ? tk + 1 : (r + 1) * C + c;
+        for (var i = 0; i < N; i++) {
+          var key = ow[ax ? i : r][ax ? c : i], ar = Math.floor(key / C), ac = key % C, b = S.rows[ar][ac];
+          if (key === tk || key === nk || seen[key]) continue;
+          if ((ax ? ac + b.cs : ar + b.rs) - 1 === (ax ? c : r)) { b[k]++; seen[key] = 1; }
+        }
+      }
+      sel = { r1: r, c1: c, r2: r, c2: c }; build();
+    }
+    ACT.splitH = function () { splitCell(1); };
+    ACT.splitV = function () { splitCell(0); };
+    var OPS = {
+      mvUp: function () { mv(0, -1); }, mvDn: function () { mv(0, 1); }, mvL: function () { mv(1, -1); }, mvR: function () { mv(1, 1); },
+      dupR: function () { dup(0); }, dupC: function () { dup(1); }, transpose: transpose,
+      sortA: function () { sortBy(1); }, sortD: function () { sortBy(-1); },
+      trim: function () { mapSel(function (t) { return t.split('\n').map(function (l) { return l.trim(); }).join('\n').trim(); }); },
+      upper: function () { mapSel(function (t) { return t.toUpperCase(); }); }, lower: function () { mapSel(function (t) { return t.toLowerCase(); }); },
+      clear: function () { mapSel(function () { return ''; }); }
+    };
+    $('more').onchange = function () { var k = this.value; this.value = ''; if (OPS[k]) OPS[k](); };
+    $('we').onchange = $('wc').onchange = function () { WE = +$('we').value; WC = +$('wc').value; build(); };
+    $('wdet').onclick = function () {
+      var el = document.createElement('span'); el.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:' + getComputedStyle($('out')).font;
+      document.body.appendChild(el);
+      function m(t) { el.textContent = t; return el.getBoundingClientRect().width; }
+      var u = m('MMMMMMMMMM') / 10, e = m('🎮') / u, c = m('日') / u; el.remove();
+      $('we').value = e < 1.5 ? 1 : 2; $('wc').value = c < 1.5 ? 1 : 2; $('we').onchange();
+      say('Measured emoji ' + e.toFixed(2) + ' and CJK ' + c.toFixed(2) + ' cells in this browser font.');
+    };
+    $('bd').onchange = function () { snap(); S.bd = this.value; build(); };
+
+    /* ---------------- wiring ---------------- */
+    [].forEach.call(document.querySelectorAll('[data-a]'), function (b) { b.onclick = function () { ACT[b.getAttribute('data-a')](); }; });
+    [].forEach.call(document.querySelectorAll('[data-h]'), function (b) { b.onclick = function () { setAlign('ha', b.getAttribute('data-h')); }; });
+    [].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { setAlign('va', b.getAttribute('data-v')); }; });
+    $('hdr').onchange = function () { snap(); S.hdr = this.checked; build(); };
+    $('pad').onchange = function () { snap(); S.pad = +this.value; build(); };
+    $('maxw').onchange = function () { snap(); S.maxw = Math.max(0, +this.value || 0); build(); };
+    $('ovf').onchange = function () { snap(); S.ovf = this.value; build(); };
+    $('cw').onchange = function () { var rc = rect(); snap(); for (var c = rc.c1; c <= rc.c2; c++) S.cw[c] = Math.max(0, +this.value || 0); build(); };
+    ['target', 'ghm', 'ansi', 'cm'].forEach(function (id) { $(id).onchange = show; });
+    var tabsEls = [].slice.call(document.querySelectorAll('.tx_tab'));
+    tabsEls.forEach(function (t) {
+      t.onclick = function () {
+        tabsEls.forEach(function (o) { var on = o === t; o.classList.toggle('active', on); o.setAttribute('aria-selected', on); o.tabIndex = on ? 0 : -1; $(o.getAttribute('aria-controls')).hidden = !on; });
+        MODE = t.id.slice(4); show();
+      };
+    });
+    $('copy').onclick = function () {
+      var txt = $('out')._v.text;
+      var done = function () { $('status').textContent = 'Copied.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { $('status').textContent = 'Could not copy: clipboard access denied.'; });
+      else { var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); }
+    };
+    $('download').onclick = function () {
+      var t = $('target').value, o = $('out')._v, ext = { bash: 'sh', gh: 'md', reddit: 'md', html: 'html', htmlpre: 'html', latex: 'tex', csv: 'csv', tsv: 'tsv', json: 'json', rst: 'rst' }[t] || 'txt';
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([o.text + '\n'], { type: 'text/plain' }));
+      a.download = 'text-mk.' + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    };
+    S = blank(); sync(); buildForm(); build();
+  })();
+  </script>
+</body>
+</html>
